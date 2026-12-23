@@ -51,6 +51,7 @@ __all__ = [
     "popen",
     "run_capture",
     "run_or",
+    "run_lines",
     "sh",
 ]
 
@@ -327,6 +328,34 @@ def run_or(argv, fallback=None, timeout=None):
         out = (cp.stdout or "") + (cp.stderr or "")
         return out if out.strip() else f"[could not run: '{tool}' exited {cp.returncode}]"
     return (cp.stdout or "") + (cp.stderr or "")
+
+
+def run_lines(argv, contains=None, exclude=None, head=None, timeout=None):
+    """Run ``argv`` shell-free and post-filter its output lines in Python.
+
+    Replaces ``tool ... | grep [-i] PAT | grep -v X | head -N`` pipelines:
+    ``contains`` keeps lines containing any of the given substrings (case-
+    insensitive), ``exclude`` drops lines containing any of them, ``head`` keeps
+    the first N lines. A missing tool or timeout returns an explicit
+    ``[could not run: ...]`` string, never an empty/"clean"-looking result.
+    """
+    tool = argv[0] if argv else "?"
+    try:
+        cp = run(argv, timeout=timeout)
+    except FileNotFoundError:
+        return f"[could not run: '{tool}' not found]"
+    except subprocess.TimeoutExpired:
+        return f"[could not run: '{tool}' timed out]"
+    lines = ((cp.stdout or "") + (cp.stderr or "")).splitlines()
+    if contains is not None:
+        pats = [contains] if isinstance(contains, str) else contains
+        lines = [ln for ln in lines if any(p.lower() in ln.lower() for p in pats)]
+    if exclude is not None:
+        bad = [exclude] if isinstance(exclude, str) else exclude
+        lines = [ln for ln in lines if not any(b.lower() in ln.lower() for b in bad)]
+    if head is not None:
+        lines = lines[:head]
+    return "\n".join(lines)
 
 
 def _argv_and_redirects(cmd):

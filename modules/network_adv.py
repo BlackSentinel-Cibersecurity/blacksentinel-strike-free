@@ -35,7 +35,7 @@ class NetworkAdvanced:
     def detect_arp_spoofing(self, target):
         target = safe_exec.validate_arg(target, field="target")
         self._log(f"[*] Detecting ARP spoofing on {target}")
-        output = self.run_command(f"arp -a | grep -i {target}", timeout=15)
+        output = safe_exec.run_lines(["arp", "-a"], contains=target, timeout=15)
         macs = set()
         for line in output.split('\n'):
             if target in line:
@@ -50,7 +50,7 @@ class NetworkAdvanced:
     def detect_dhcp_spoofing(self, target):
         target = safe_exec.validate_arg(target, field="target")
         self._log(f"[*] Detecting DHCP spoofing for {target}")
-        output = self.run_command("sudo dhclient -v 2>&1 | head -30", timeout=15)
+        output = safe_exec.run_lines(["sudo", "dhclient", "-v"], head=30, timeout=15)
         if "DHCPOFFER" in output:
             servers = [ln for ln in output.split('\n') if 'from' in ln.lower()]
             if len(set(servers)) > 1:
@@ -71,9 +71,9 @@ class NetworkAdvanced:
     def detect_stp_attack(self, target):
         target = safe_exec.validate_arg(target, field="target")
         self._log("[*] Detecting STP manipulation on network")
-        output = self.run_command(
-            "tcpdump -i any -c 20 -e stp 2>/dev/null || echo 'No STP packets captured'",
-            timeout=20)
+        output = safe_exec.run_or(
+            ["tcpdump", "-i", "any", "-c", "20", "-e", "stp"],
+            fallback="No STP packets captured", timeout=20)
         if "tc" in output.lower() or "topology change" in output.lower():
             return "[!] STP MANIPULATION: Topology change detected - possible STP attack"
         return "[+] STP check completed: no topology manipulation detected"
@@ -81,9 +81,9 @@ class NetworkAdvanced:
     def detect_vlan_hopping(self, target):
         target = safe_exec.validate_arg(target, field="target")
         self._log(f"[*] Detecting VLAN hopping on {target}")
-        output1 = self.run_command(
-            "sudo tcpdump -i any -c 10 -e vlan 2>/dev/null || echo 'No VLAN packets'",
-            timeout=15)
+        output1 = safe_exec.run_or(
+            ["sudo", "tcpdump", "-i", "any", "-c", "10", "-e", "vlan"],
+            fallback="No VLAN packets", timeout=15)
         output2 = self.run_command(f"nmap --script vlan-tagging -p 80,443 {target} 2>/dev/null", timeout=30)
         if "double tag" in output2.lower() or "802.1q" in output1:
             return "[!] VLAN HOPPING: Double-tagged frames or VLAN manipulation detected"
@@ -92,9 +92,9 @@ class NetworkAdvanced:
     def detect_ndp_spoofing(self, target):
         target = safe_exec.validate_arg(target, field="target")
         self._log(f"[*] Detecting NDP spoofing (IPv6) on {target}")
-        output = self.run_command(
-            "sudo tcpdump -i any -c 20 ip6 -vv 2>/dev/null | grep -i 'router advertisement\\|neighbor'",
-            timeout=20)
+        output = safe_exec.run_lines(
+            ["sudo", "tcpdump", "-i", "any", "-c", "20", "ip6", "-vv"],
+            contains=["router advertisement", "neighbor"], timeout=20)
         if "router advertisement" in output.lower():
             ra_count = output.lower().count("router advertisement")
             if ra_count > 3:
@@ -104,10 +104,10 @@ class NetworkAdvanced:
     def detect_mitm_sniffer(self, target):
         target = safe_exec.validate_arg(target, field="target")
         self._log(f"[*] Detecting active sniffers on {target}")
-        _ = self.run_command(
-            "sudo tcpdump -i any -c 50 -e 2>/dev/null | grep -i 'promisc\\|00:00:00:00:00:00'",
-            timeout=20)
-        output2 = self.run_command("ip link show | grep -i promisc", timeout=5)
+        _ = safe_exec.run_lines(
+            ["sudo", "tcpdump", "-i", "any", "-c", "50", "-e"],
+            contains=["promisc", "00:00:00:00:00:00"], timeout=20)
+        output2 = safe_exec.run_lines(["ip", "link", "show"], contains="promisc", timeout=5)
         if "promisc" in output2.lower():
             return "[!] SNIFFER DETECTED: Interface in promiscuous mode"
         return "[+] No active sniffer detected on network"
@@ -133,9 +133,10 @@ class NetworkAdvanced:
     def detect_deauth_attack(self, target):
         target = safe_exec.validate_arg(target, field="target")
         self._log(f"[*] Detecting deauthentication attacks near {target}")
-        output = self.run_command(
-            "sudo tcpdump -i wlan0 -c 20 type management subtype deauth 2>/dev/null || echo 'No deauth'",
-            timeout=20)
+        output = safe_exec.run_or(
+            ["sudo", "tcpdump", "-i", "wlan0", "-c", "20",
+             "type", "management", "subtype", "deauth"],
+            fallback="No deauth", timeout=20)
         if "deauth" in output.lower() and "0.0.0.0" in output:  # nosec B104 - matches a string in scan output, not a socket bind
             return "[!] DEAUTH ATTACK: Deauthentication frames detected - possible WiFi DoS"
         return "[+] No deauth attack detected"
@@ -143,9 +144,9 @@ class NetworkAdvanced:
     def detect_ettercap(self, target):
         target = safe_exec.validate_arg(target, field="target")
         self._log("[*] Detecting Ettercap or similar MITM tools")
-        output = self.run_command("ps aux | grep -i ettercap | grep -v grep", timeout=5)
-        output2 = self.run_command("ps aux | grep -i bettercap | grep -v grep", timeout=5)
-        output3 = self.run_command("ps aux | grep -i arpspoof | grep -v grep", timeout=5)
+        output = safe_exec.run_lines(["ps", "aux"], contains="ettercap", exclude="grep", timeout=5)
+        output2 = safe_exec.run_lines(["ps", "aux"], contains="bettercap", exclude="grep", timeout=5)
+        output3 = safe_exec.run_lines(["ps", "aux"], contains="arpspoof", exclude="grep", timeout=5)
         tools = []
         if "ettercap" in output.lower():
             tools.append("ettercap")
@@ -160,8 +161,8 @@ class NetworkAdvanced:
     def detect_responder(self, target):
         target = safe_exec.validate_arg(target, field="target")
         self._log("[*] Detecting Responder/LLMNR poisoning")
-        output = self.run_command("ps aux | grep -i responder | grep -v grep", timeout=5)
-        output2 = self.run_command("sudo tcpdump -i any -c 10 port 5355 2>/dev/null | grep -i llmnr", timeout=15)
+        output = safe_exec.run_lines(["ps", "aux"], contains="responder", exclude="grep", timeout=5)
+        output2 = safe_exec.run_lines(["sudo", "tcpdump", "-i", "any", "-c", "10", "port", "5355"], contains="llmnr", timeout=15)
         if "responder" in output.lower():
             return "[!] RESPONDER DETECTED: LLMNR/NBT-NS poisoning tool running"
         if "llmnr" in output2.lower():
@@ -172,39 +173,40 @@ class NetworkAdvanced:
     def test_syn_flood(self, target, duration=5):
         target = safe_exec.validate_arg(target, field="target")
         self._log(f"[*] Testing SYN flood resilience on {target}")
-        output = self.run_command(
-            f"hping3 -S -p 80 --flood --count 100 {target} 2>&1 || echo 'hping3 not available'",
-            timeout=duration + 5)
+        output = safe_exec.run_or(
+            ["hping3", "-S", "-p", "80", "--flood", "--count", "100", target],
+            fallback="hping3 not available", timeout=duration + 5)
         return f"[+] SYN flood test completed on {target}: {output[:200]}"
 
     def test_udp_flood(self, target, duration=5):
         target = safe_exec.validate_arg(target, field="target")
         self._log(f"[*] Testing UDP flood resilience on {target}")
-        output = self.run_command(
-            f"hping3 -2 -p 53 --flood --count 100 {target} 2>&1 || echo 'hping3 not available'",
-            timeout=duration + 5)
+        output = safe_exec.run_or(
+            ["hping3", "-2", "-p", "53", "--flood", "--count", "100", target],
+            fallback="hping3 not available", timeout=duration + 5)
         return f"[+] UDP flood test completed on {target}: {output[:200]}"
 
     def test_icmp_flood(self, target, duration=5):
         target = safe_exec.validate_arg(target, field="target")
         self._log(f"[*] Testing ICMP flood resilience on {target}")
-        output = self.run_command(
-            f"ping -c 50 -f {target} 2>&1 || echo 'ping flood not available'",
-            timeout=duration + 5)
+        output = safe_exec.run_or(
+            ["ping", "-c", "50", "-f", target],
+            fallback="ping flood not available", timeout=duration + 5)
         return f"[+] ICMP flood test completed on {target}: {output[:200]}"
 
     def test_http_flood(self, target):
         target = safe_exec.validate_arg(target, field="target")
         self._log(f"[*] Testing HTTP flood resilience on {target}")
-        output = self.run_command(f"ab -n 100 -c 10 http://{target}/ 2>&1 || echo 'ab not available'", timeout=30)
+        output = safe_exec.run_or(["ab", "-n", "100", "-c", "10", f"http://{target}/"], fallback="ab not available", timeout=30)
         return f"[+] HTTP flood test completed on {target}: {output[:300]}"
 
     def test_slowloris(self, target):
         target = safe_exec.validate_arg(target, field="target")
         self._log(f"[*] Testing Slowloris resilience on {target}")
-        output = self.run_command(
-            f"slowhttptest -c 100 -B -i 10 -r 300 -t GET -u http://{target}/ -p 10 2>&1 || echo 'slowhttptest not available'",
-            timeout=30)
+        output = safe_exec.run_or(
+            ["slowhttptest", "-c", "100", "-B", "-i", "10", "-r", "300",
+             "-t", "GET", "-u", f"http://{target}/", "-p", "10"],
+            fallback="slowhttptest not available", timeout=30)
         return f"[+] Slowloris test completed on {target}: {output[:300]}"
 
     def test_amplification(self, target):
@@ -226,47 +228,47 @@ class NetworkAdvanced:
     def test_tear_drop(self, target):
         target = safe_exec.validate_arg(target, field="target")
         self._log(f"[*] Testing Teardrop attack resilience on {target}")
-        _ = self.run_command(f"hping3 -1 -c 5 -f {target} 2>&1 || echo 'test completed'", timeout=15)
+        _ = safe_exec.run_or(["hping3", "-1", "-c", "5", "-f", target], fallback="test completed", timeout=15)
         return f"[+] Teardrop fragmentation test completed on {target}"
 
     def test_ping_of_death(self, target):
         target = safe_exec.validate_arg(target, field="target")
         self._log(f"[*] Testing Ping of Death resilience on {target}")
-        output = self.run_command(f"ping -s 65500 -c 3 {target} 2>&1 || echo 'test completed'", timeout=15)
+        output = safe_exec.run_or(["ping", "-s", "65500", "-c", "3", target], fallback="test completed", timeout=15)
         return f"[+] Ping of Death test completed on {target}: {output[:200]}"
 
     def test_land_attack(self, target):
         target = safe_exec.validate_arg(target, field="target")
         self._log(f"[*] Testing LAND attack resilience on {target}")
-        _ = self.run_command(
-            f"hping3 -S -a {target} -p 80 -c 3 {target} 2>&1 || echo 'test completed'",
-            timeout=15)
+        _ = safe_exec.run_or(
+            ["hping3", "-S", "-a", target, "-p", "80", "-c", "3", target],
+            fallback="test completed", timeout=15)
         return f"[+] LAND attack test completed on {target}"
 
     def test_smurf_attack(self, target):
         target = safe_exec.validate_arg(target, field="target")
         self._log(f"[*] Testing Smurf attack resilience on {target}")
-        output = self.run_command(f"nmap -sP -PE {target}/24 2>/dev/null | head -20", timeout=30)
+        output = safe_exec.run_lines(["nmap", "-sP", "-PE", f"{target}/24"], head=20, timeout=30)
         return f"[+] Smurf/reconnaissance scan completed: {output[:300]}"
 
     def test_bonk_attack(self, target):
         target = safe_exec.validate_arg(target, field="target")
         self._log(f"[*] Testing Bonk attack resilience on {target}")
-        _ = self.run_command(f"hping3 -1 -f -d 65535 -c 3 {target} 2>&1 || echo 'test completed'", timeout=15)
+        _ = safe_exec.run_or(["hping3", "-1", "-f", "-d", "65535", "-c", "3", target], fallback="test completed", timeout=15)
         return f"[+] Bonk fragmentation test completed on {target}"
 
     def test_udp_bomb(self, target):
         target = safe_exec.validate_arg(target, field="target")
         self._log(f"[*] Testing UDP bomb attack on {target}")
-        _ = self.run_command(f"hping3 -2 -p 7 -c 5 {target} 2>&1 || echo 'test completed'", timeout=15)
+        _ = safe_exec.run_or(["hping3", "-2", "-p", "7", "-c", "5", target], fallback="test completed", timeout=15)
         return f"[+] UDP bomb test completed on {target}"
 
     def test_icmp_redirect(self, target):
         target = safe_exec.validate_arg(target, field="target")
         self._log(f"[*] Testing ICMP redirect attack on {target}")
-        output = self.run_command(
-            "sudo tcpdump -i any -c 5 icmp[0:1] == 5 2>/dev/null || echo 'No ICMP redirects'",
-            timeout=15)
+        output = safe_exec.run_or(
+            ["sudo", "tcpdump", "-i", "any", "-c", "5", "icmp[0:1] == 5"],
+            fallback="No ICMP redirects", timeout=15)
         if "redirect" in output.lower():
             return "[!] ICMP REDIRECT: Redirect messages detected on network"
         return "[+] No ICMP redirect attacks detected"

@@ -445,3 +445,31 @@ def test_honeypot_ssh_is_argv_remote_cmd_one_arg(monkeypatch):
     assert "1.2.3.4" in cmd
     # the remote command (with its ; and 2>/dev/null) is a SINGLE argv element
     assert any(";" in part and "/proc/version" in part for part in cmd)
+
+
+def test_network_adv_flood_fallback_and_success(fake_tool):
+    import inspect
+    import modules.network_adv as na
+    cls = next(c for _, c in inspect.getmembers(na, inspect.isclass) if hasattr(c, "test_http_flood"))
+    obj = cls()
+    # missing ab -> the fallback message, never empty
+    out = obj.test_http_flood("127.0.0.1")
+    assert "ab not available" in out
+    # ab present -> its output used
+    fake_tool("ab", stdout="Requests per second: 42\n")
+    out = obj.test_http_flood("127.0.0.1")
+    assert "42" in out
+
+
+def test_network_adv_run_lines_filters(fake_tool):
+    # run_lines replaces `ps aux | grep -i X | grep -v grep`
+    fake_tool("ps", stdout="root 1 ettercap -T\nroot 2 grep ettercap\nroot 3 sshd\n")
+    out = safe_exec.run_lines(["ps", "aux"], contains="ettercap", exclude="grep")
+    assert "ettercap -T" in out
+    assert "grep ettercap" not in out
+    assert "sshd" not in out
+
+
+def test_run_lines_missing_tool_is_explicit():
+    out = safe_exec.run_lines(["no_such_tool_zzz", "aux"], contains="x")
+    assert "could not run" in out and out.strip() != ""
