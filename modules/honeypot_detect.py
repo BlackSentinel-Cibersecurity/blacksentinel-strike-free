@@ -377,9 +377,12 @@ class HoneypotDetection:
     def detect_honeypot_open_files(self, target):
         """Check if /proc or sysfs files reveal honeypot emulators."""
         target = safe_exec.validate_arg(target, field="target")
+        # The remote command runs on the target host via ssh; it is a single
+        # argv element (kept in a variable so it never sits inside the call).
+        remote = "cat /proc/version 2>/dev/null; uname -a 2>/dev/null"
         output = self.run_command(
-            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", target,
-             "cat /proc/version 2>/dev/null; uname -a 2>/dev/null"], timeout=10
+            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", target, remote],
+            timeout=10,
         )
         emulator_signs = ["qemu", "virtualbox", "vmware", "xen", "docker", "lxc", "container"]
         for sign in emulator_signs:
@@ -505,9 +508,10 @@ class HoneypotDetection:
     def test_honeypot_network_interfaces(self, target):
         """Check network interfaces for virtual adapters common in honeypots."""
         target = safe_exec.validate_arg(target, field="target")
+        remote = "ip link show 2>/dev/null || ifconfig 2>/dev/null"
         output = self.run_command(
-            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", target,
-             "ip link show 2>/dev/null || ifconfig 2>/dev/null"], timeout=10
+            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", target, remote],
+            timeout=10,
         )
         virtual_ifs = ["virbr", "br-", "docker", "veth", "tun", "tap", "dummy"]
         found = [v for v in virtual_ifs if v.lower() in output.lower()]
