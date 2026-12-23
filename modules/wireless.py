@@ -262,9 +262,7 @@ class WirelessModule:
             time.sleep(5)
             if not self.is_running:
                 break
-            test = self.run_command(
-                f"aircrack-ng {crack_file} 2>/dev/null | grep 'KEY FOUND'", timeout=10
-            )
+            test = safe_exec.run_lines(["aircrack-ng", f"{crack_file}"], contains='KEY FOUND', timeout=10)
             if test and "KEY FOUND" in test:
                 crack_result = test
                 break

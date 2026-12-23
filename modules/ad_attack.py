@@ -311,9 +311,7 @@ class ADAttack:
                 timeout=30
             )
         else:
-            output = self.run_command(
-                f"smbclient -L {target} -N -c 'querydominfo' 2>/dev/null || echo 'Could not query'",
-                timeout=15)
+            output = safe_exec.run_or(["smbclient", "-L", f"{target}", "-N", "-c", "querydominfo"], fallback='Could not query', timeout=15)
         self.results['password_policy'] = output
         return output
 
@@ -1068,7 +1066,7 @@ class ADAttack:
         """Check if LDAP port is open"""
         target = safe_exec.validate_arg(target, field="target")
         self.log(f"[*] Checking LDAP port on {target}")
-        output = self.run_command(f"nc -zv {target} 389 2>&1 || echo 'LDAP port closed'", timeout=10)
+        output = safe_exec.run_or(["nc", "-zv", f"{target}", "389"], fallback='LDAP port closed', timeout=10)
         self.results['ldap_check'] = output
         return output
 
@@ -1076,7 +1074,7 @@ class ADAttack:
         """Check if Kerberos port is open"""
         target = safe_exec.validate_arg(target, field="target")
         self.log(f"[*] Checking Kerberos port on {target}")
-        output = self.run_command(f"nc -zv {target} 88 2>&1 || echo 'Kerberos port closed'", timeout=10)
+        output = safe_exec.run_or(["nc", "-zv", f"{target}", "88"], fallback='Kerberos port closed', timeout=10)
         self.results['kerberos_check'] = output
         return output
 
@@ -1084,7 +1082,7 @@ class ADAttack:
         """Check if SMB port is open"""
         target = safe_exec.validate_arg(target, field="target")
         self.log(f"[*] Checking SMB port on {target}")
-        output = self.run_command(f"nc -zv {target} 445 2>&1 || echo 'SMB port closed'", timeout=10)
+        output = safe_exec.run_or(["nc", "-zv", f"{target}", "445"], fallback='SMB port closed', timeout=10)
         self.results['smb_check'] = output
         return output
 
@@ -1092,10 +1090,7 @@ class ADAttack:
         """Extract domain SID"""
         target = safe_exec.validate_arg(target, field="target")
         self.log(f"[*] Extracting domain SID from {target}")
-        output = self.run_command(
-            f"lookupsid.py {domain}/{username}:{password}@{target} 2>/dev/null | head -5",
-            timeout=30
-        )
+        output = safe_exec.run_lines(["lookupsid.py", f"{domain}/{username}:{password}@{target}"], head=5, timeout=30)
         self.results['domain_sid'] = output
         return output
 
@@ -1112,14 +1107,9 @@ class ADAttack:
         target = safe_exec.validate_arg(target, field="target")
         self.log(f"[*] Testing LDAP bind on {target}")
         if username and password:
-            output = self.run_command(
-                f"ldapsearch -x -H ldap://{target} -D '{username}' -w '{password}' -b '' -s base namingContexts 2>&1 | head -10",
-                timeout=15)
+            output = safe_exec.run_lines(["ldapsearch", "-x", "-H", f"ldap://{target}", "-D", f"{username}", "-w", f"{password}", "-b", "-s", "base", "namingContexts"], head=10, timeout=15)
         else:
-            output = self.run_command(
-                f"ldapsearch -x -H ldap://{target} -b '' -s base namingContexts 2>&1 | head -10",
-                timeout=15
-            )
+            output = safe_exec.run_lines(["ldapsearch", "-x", "-H", f"ldap://{target}", "-b", "-s", "base", "namingContexts"], head=10, timeout=15)
         self.results['ldap_bind_test'] = output
         return output
 

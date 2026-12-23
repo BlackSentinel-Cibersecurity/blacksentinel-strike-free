@@ -542,9 +542,7 @@ class HoneypotDetection:
     def test_honeypot_hardware_info(self, target):
         """Check hardware info for VM/honeypot indicators."""
         target = safe_exec.validate_arg(target, field="target")
-        output = self.run_command(
-            f"ssh {target} 'cat /proc/cpuinfo 2>/dev/null | head -20'", timeout=10
-        )
+        output = safe_exec.run_or(["ssh", f"{target}", "cat /proc/cpuinfo | head -20"], timeout=10)
         vm_hardware = ["qemu", "kvm", "virtualbox", "vmware", "xen", "hyper-v", "bhyve"]
         found = [h for h in vm_hardware if h.lower() in output.lower()]
         if found:
@@ -861,17 +859,13 @@ class HoneypotDetection:
         ssl_cert = self.detect_honeypot_ssl_cert(target, 443)
         results.append(f"SSL cert: {ssl_cert}\n")
 
-        output = self.run_command(
-            f"curl -s http://{target}:{port}/robots.txt 2>/dev/null | head -20", timeout=10
-        )
+        output = safe_exec.run_lines(["curl", "-s", f"http://{target}:{port}/robots.txt"], head=20, timeout=10)
         if "honeypot" in output.lower() or "trap" in output.lower():
             results.append(f"[SUSPICIOUS] robots.txt contains trap reference:\n{output[:200]}\n")
         else:
             results.append(f"robots.txt: {output[:200]}\n")
 
-        output2 = self.run_command(
-            f"curl -s http://{target}:{port}/.env 2>/dev/null | head -10", timeout=10
-        )
+        output2 = safe_exec.run_lines(["curl", "-s", f"http://{target}:{port}/.env"], head=10, timeout=10)
         if output2.strip() and "error" not in output2.lower():
             results.append(f"[SUSPICIOUS] .env file accessible (honeypot trap):\n{output2[:200]}\n")
         else:

@@ -201,7 +201,7 @@ class ContainerEscape:
 
             output_parts.append("[*] Checking for mounted host paths...")
             for mount_point in ["/host", "/data", "/shared", "/mnt", "/hostfs"]:
-                result = self.run_command(f"ls {mount_point}/ 2>/dev/null | head -5")
+                result = safe_exec.run_lines(["ls", f"{mount_point}/"], head=5)
                 if result and "[ERROR]" not in result:
                     output_parts.append(f"[+] Found accessible mount at {mount_point}:\n{result}")
 
@@ -683,9 +683,7 @@ class ContainerEscape:
 
             output_parts.append("[*] Attempting to access host via overlay...")
             if upperdir and upperdir != "":
-                host_access = self.run_command(
-                    f"ls -la {upperdir}/../ 2>/dev/null | head -10"
-                )
+                host_access = safe_exec.run_lines(["ls", "-la", f"{upperdir}/../"], head=10)
                 output_parts.append(f"[+] Overlay parent access:\n{host_access}")
 
             output_parts.append("[*] Checking for overlay escape via lowerdir...")
@@ -820,7 +818,7 @@ class ContainerEscape:
             output_parts.append("[*] Checking common hostPath mount points...")
             host_paths = ["/host", "/host-root", "/hostfs", "/mnt/host", "/data"]
             for path in host_paths:
-                check = self.run_command(f"ls -la {path}/ 2>/dev/null | head -5")
+                check = safe_exec.run_lines(["ls", "-la", f"{path}/"], head=5)
                 if check and "[ERROR]" not in check and "no " not in check:
                     output_parts.append(f"[+] Found accessible hostPath: {path}\n{check}")
 

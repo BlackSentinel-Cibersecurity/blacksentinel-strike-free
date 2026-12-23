@@ -106,7 +106,7 @@ class ForensicAdvanced:
         """Analyze the Master Boot Record."""
         target = safe_exec.validate_arg(target, field="target")
         try:
-            output = self.run_command(f"fdisk -l {target} 2>/dev/null | head -20")
+            output = safe_exec.run_lines(["fdisk", "-l", f"{target}"], head=20)
             mbr_dump = self.run_command(f"xxd -l 446 {target}")
             result = f"MBR Analysis\nDisk Info:\n{output}\nMBR Dump:\n{mbr_dump}"
             self.results["disk_mbr"] = result

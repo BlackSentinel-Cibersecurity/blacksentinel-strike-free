@@ -248,7 +248,7 @@ def _run_argv_pipeline(stages, timeout, text):
     """
     argv_stages = [[str(a) for a in stage] for stage in stages]
     procs = []
-    prev_stdout = None
+    prev_stdout = subprocess.DEVNULL  # first stage gets no terminal stdin (no hangs)
     last = len(argv_stages) - 1
     try:
         for idx, argv in enumerate(argv_stages):
@@ -261,7 +261,7 @@ def _run_argv_pipeline(stages, timeout, text):
                 text=text,
             )
             procs.append(proc)
-            if prev_stdout is not None:
+            if hasattr(prev_stdout, "close"):
                 prev_stdout.close()
             prev_stdout = proc.stdout
         final = procs[-1]
