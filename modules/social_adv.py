@@ -484,6 +484,7 @@ class SocialEngineeringAdvanced:
 
     # ================================================================ COMPREHENSIVE
     def full_social_engineering_audit(self, target):
+        target = safe_exec.validate_arg(target, field="target")
         self._log(f"[*] Starting full social engineering audit for {target}")
         if not self._check_auth():
             return "[!] Authorization required. Use authorize('AUTHORIZED_PENTEST') first"

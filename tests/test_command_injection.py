@@ -175,27 +175,143 @@ def test_directory_bruteforce_is_shell_free(marker, monkeypatch):
 
 
 def test_directory_bruteforce_rejects_option_target():
-    found = WebExplorer().directory_bruteforce("-oN/tmp/evil")
-    assert found == []
+    # A '-'-leading target (nmap/gobuster option injection) is refused fail-closed.
+    with pytest.raises(safe_exec.UnsafeCommandError):
+        WebExplorer().directory_bruteforce("-oN/tmp/evil")
+
+
+def test_directory_bruteforce_rejects_whitespace_target():
+    # Whitespace would smuggle extra argv tokens / a new pipe stage.
+    with pytest.raises(safe_exec.UnsafeCommandError):
+        WebExplorer().directory_bruteforce("http://x; touch /tmp/pwned")
 
 
 def test_directory_bruteforce_runs_nothing_extra(marker, monkeypatch):
-    """Belt-and-suspenders: even with a space-bearing payload, the only process
-    ever spawned is the intended tool -- never a shell, never 'touch'."""
+    """A no-space injected target reaches the tool as one inert argv token; the
+    only process ever spawned is the intended tool -- never a shell, never
+    'touch'."""
     spawned = []
-
     real_popen = subprocess.Popen
 
     def recording_popen(argv, **kwargs):
         spawned.append(argv)
-        # run a harmless no-op instead of the (absent) real tool
         return real_popen([sys.executable, "-c", ""], **{
             k: v for k, v in kwargs.items() if k in ("stdin", "stdout", "stderr", "text")
         })
 
     monkeypatch.setattr(subprocess, "Popen", recording_popen)
-    WebExplorer().directory_bruteforce(f"http://x; touch {marker}")
+    WebExplorer().directory_bruteforce(f"http://x;touch{marker}")
     assert not marker.exists()
     for argv in spawned:
         assert isinstance(argv, (list, tuple))
         assert argv[0] not in ("/bin/sh", "sh", "bash", "touch")
+
+
+# --------------------------------------------------------------------------- #
+# #1 Arbitrary file write via redirection must be refused, not performed
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("payload", ["x > {m}", "x >> {m}", "x 2> {m}", "x < {m}"])
+def test_redirection_write_is_refused(marker, payload):
+    cmd = f"echo scanning {payload.format(m=marker)}"
+    for fn in (safe_exec.run, safe_exec.completed, safe_exec.run_capture):
+        try:
+            fn(cmd)
+        except safe_exec.UnsafeCommandError:
+            pass
+        assert not marker.exists(), f"{fn.__name__} wrote a file via {payload!r}"
+
+
+def test_devnull_and_merge_still_work():
+    assert safe_exec.completed("echo hi 2>/dev/null").stdout.strip() == "hi"
+    out, _, _ = safe_exec.run_capture("printf 'a\\nb\\n' 2>&1 | grep a")
+    assert out.strip() == "a"
+
+
+def test_tilde_not_expanded():
+    # No shell, so ~ is a literal argv token, never an expansion.
+    assert safe_exec.completed("echo ~/x").stdout.strip() == "~/x"
+
+
+# --------------------------------------------------------------------------- #
+# #2 Option injection rejected through real module functions (not just safe_exec)
+# --------------------------------------------------------------------------- #
+def test_recon_rejects_option_and_whitespace_targets(monkeypatch):
+    import modules.recon as recon
+    # must never execute anything for a dangerous target
+    monkeypatch.setattr(safe_exec, "run", lambda *a, **k: pytest.fail("ran"))
+    monkeypatch.setattr(safe_exec, "completed", lambda *a, **k: pytest.fail("ran"))
+    monkeypatch.setattr(safe_exec, "completed_pipe", lambda *a, **k: pytest.fail("ran"))
+    r = recon.ReconScanner() if hasattr(recon, "ReconScanner") else None
+    if r is None:  # class name guard
+        import inspect
+        cls = next(c for _, c in inspect.getmembers(recon, inspect.isclass)
+                   if hasattr(c, "port_scan"))
+        r = cls()
+    for bad in ("-oN/tmp/x", "x; rm -rf /", "a b"):
+        with pytest.raises(safe_exec.UnsafeCommandError):
+            r.port_scan(bad)
+
+
+# --------------------------------------------------------------------------- #
+# Static invariants: no unsafe execution pattern may reappear in the codebase
+# --------------------------------------------------------------------------- #
+import ast  # noqa: E402
+
+_REPO = Path(__file__).resolve().parent.parent
+
+
+def _py_files():
+    for p in [_REPO / "app.py", _REPO / "quick_start.py"] + sorted((_REPO / "modules").glob("*.py")):
+        yield p
+
+
+def test_no_shell_true_outside_audited_helper():
+    """The ONLY subprocess call with shell=True is modules/safe_exec.py::sh."""
+    offenders = []
+    for p in _py_files():
+        tree = ast.parse(p.read_text())
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call):
+                for kw in node.keywords:
+                    if kw.arg == "shell" and isinstance(kw.value, ast.Constant) and kw.value.value is True:
+                        # allowed only inside safe_exec.sh
+                        if p.name != "safe_exec.py":
+                            offenders.append(f"{p.name}:{node.lineno}")
+    assert offenders == [], f"shell=True outside audited helper: {offenders}"
+
+
+def test_no_os_system_or_popen():
+    bad = []
+    for p in _py_files():
+        tree = ast.parse(p.read_text())
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+                if node.value.id == "os" and node.attr in ("system", "popen"):
+                    bad.append(f"{p.name}:{node.lineno} os.{node.attr}")
+    assert bad == [], f"os.system/os.popen found: {bad}"
+
+
+# --------------------------------------------------------------------------- #
+# Functional: the shell-free path still invokes the real tool with expected argv
+# --------------------------------------------------------------------------- #
+def test_directory_bruteforce_invokes_tool_with_fake_gobuster(tmp_path, monkeypatch):
+    """With a fake gobuster on PATH, a benign URL is passed as one -u argv token
+    and the tool's output is parsed -- proving the shell-free conversion still
+    drives the tool correctly."""
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    fake = bindir / "gobuster"
+    fake.write_text(
+        "#!/usr/bin/env python3\n"
+        "import sys\n"
+        "assert sys.argv[1] == 'dir', sys.argv\n"
+        "u = sys.argv[sys.argv.index('-u') + 1]\n"
+        "assert u == 'http://target.test/', u\n"
+        "print('/admin               (Status: 200)')\n"
+    )
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", str(bindir) + os.pathsep + os.environ["PATH"])
+    wl = tmp_path / "wl.txt"
+    wl.write_text("admin\n")
+    found = WebExplorer().directory_bruteforce("http://target.test/", wordlist=str(wl))
+    assert any(d["path"] == "/admin" and d["status"] == "200" for d in found), found

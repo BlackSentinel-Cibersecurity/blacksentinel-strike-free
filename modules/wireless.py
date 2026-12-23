@@ -298,6 +298,7 @@ class WirelessModule:
 
     def wps_attack(self, target):
         """WPS Pixie-Dust offline brute-force attack via reaver / pixiewps."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Starting WPS Pixie-Dust attack on {target}", "warning")
         self.is_running = True
         pixie_cmd = (
@@ -336,6 +337,7 @@ class WirelessModule:
 
     def wps_pin_bruteforce(self, target):
         """WPS PIN brute force attack using reaver."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Starting WPS PIN brute force on {target}", "warning")
         self.is_running = True
         cmd = (
@@ -378,6 +380,7 @@ class WirelessModule:
         Uses hcxdumptool for capture and hashcat for cracking.
         Falls back to hcxpcapngtool + hashcat if needed.
         """
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Starting PMKID attack on {target}", "warning")
         self.is_running = True
         pcap = self._tmp("pmkid.pcap")
@@ -528,6 +531,7 @@ class WirelessModule:
         Uses sdptool, bluetoothctl, or spooftooph depending on
         what is available.
         """
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Starting Bluetooth pairing attack on {target}", "warning")
         self.is_running = True
         results = {}
@@ -762,6 +766,7 @@ class WirelessModule:
 
         Sends a burst of Dot11 probe-request frames to *target*.
         """
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Injecting {count} packets toward {target}", "warning")
         self.is_running = True
         injected = 0
@@ -799,6 +804,7 @@ class WirelessModule:
         Uses fragmentation attack to obtain PRGA, then cracks the
         WEP key with aircrack-ng.
         """
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Starting fragmentation attack on {target}", "warning")
         self.is_running = True
         prga_file = self._tmp("frag.xor")

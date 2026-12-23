@@ -48,9 +48,7 @@ class WebExplorer:
 
     def directory_bruteforce(self, url, wordlist=None, extensions=["php", "html", "txt"]):
         """Directory brute force"""
-        if str(url).startswith("-"):
-            self.log(f"Refusing target that looks like a command option: {url}", "error")
-            return []
+        url = safe_exec.validate_arg(url, field="url")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         self.log(f"Exploring directories on {url}", "info")
@@ -104,9 +102,7 @@ class WebExplorer:
 
     def file_discovery(self, url, wordlist=None):
         """File discovery"""
-        if str(url).startswith("-"):
-            self.log(f"Refusing target that looks like a command option: {url}", "error")
-            return []
+        url = safe_exec.validate_arg(url, field="url")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         self.log(f"Searching for files on {url}", "info")
@@ -140,6 +136,7 @@ class WebExplorer:
 
     def technology_fingerprint(self, url):
         """Technology fingerprint"""
+        url = safe_exec.validate_arg(url, field="url")
         self.log(f"Identifying technologies of {url}", "info")
 
         fingerprint = {
@@ -231,6 +228,7 @@ class WebExplorer:
 
     def vulnerability_scan(self, url):
         """Web vulnerability scan"""
+        url = safe_exec.validate_arg(url, field="url")
         self.log(f"Scanning vulnerabilities on {url}", "info")
 
         vulns = []
@@ -281,6 +279,7 @@ class WebExplorer:
 
     def parameter_discovery(self, url):
         """Parameter discovery"""
+        url = safe_exec.validate_arg(url, field="url")
         self.log(f"Discovering parameters on {url}", "info")
 
         parameters = []
@@ -315,6 +314,7 @@ class WebExplorer:
 
     def sql_injection_detection(self, url):
         """Test for SQL injection vulnerabilities."""
+        url = safe_exec.validate_arg(url, field="url")
         self.log(f"Testing SQL injection on {url}", "info")
         results = []
 
@@ -367,6 +367,7 @@ class WebExplorer:
 
     def xss_detection(self, url):
         """Test for Cross-Site Scripting vulnerabilities."""
+        url = safe_exec.validate_arg(url, field="url")
         self.log(f"Testing XSS on {url}", "info")
         results = []
 
@@ -413,6 +414,7 @@ class WebExplorer:
 
     def ssrf_detection(self, url):
         """Test for Server-Side Request Forgery."""
+        url = safe_exec.validate_arg(url, field="url")
         self.log(f"Testing SSRF on {url}", "info")
         results = []
 
@@ -459,6 +461,7 @@ class WebExplorer:
 
     def xxe_detection(self, url):
         """Test for XML External Entity injection."""
+        url = safe_exec.validate_arg(url, field="url")
         self.log(f"Testing XXE on {url}", "info")
         results = []
 
@@ -507,6 +510,7 @@ class WebExplorer:
 
     def ssti_detection(self, url):
         """Test for Server-Side Template Injection."""
+        url = safe_exec.validate_arg(url, field="url")
         self.log(f"Testing SSTI on {url}", "info")
         results = []
 
@@ -549,6 +553,7 @@ class WebExplorer:
 
     def lfi_detection(self, url):
         """Test for Local File Inclusion."""
+        url = safe_exec.validate_arg(url, field="url")
         self.log(f"Testing LFI on {url}", "info")
         results = []
 
@@ -596,6 +601,7 @@ class WebExplorer:
 
     def rfi_detection(self, url):
         """Test for Remote File Inclusion."""
+        url = safe_exec.validate_arg(url, field="url")
         self.log(f"Testing RFI on {url}", "info")
         results = []
 
@@ -634,6 +640,7 @@ class WebExplorer:
 
     def cors_misconfiguration(self, url):
         """Test for CORS misconfiguration."""
+        url = safe_exec.validate_arg(url, field="url")
         self.log(f"Testing CORS on {url}", "info")
         results = []
 
@@ -685,6 +692,7 @@ class WebExplorer:
 
     def security_headers_check(self, url):
         """Check for security headers."""
+        url = safe_exec.validate_arg(url, field="url")
         self.log(f"Checking security headers on {url}", "info")
         results = []
 
@@ -823,6 +831,7 @@ class WebExplorer:
 
     def cookie_analysis(self, url):
         """Analyze cookie security flags."""
+        url = safe_exec.validate_arg(url, field="url")
         self.log(f"Analyzing cookies on {url}", "info")
         results = []
 
@@ -929,6 +938,7 @@ class WebExplorer:
 
     def api_endpoint_discovery(self, url):
         """Discover API endpoints."""
+        url = safe_exec.validate_arg(url, field="url")
         self.log(f"Discovering API endpoints on {url}", "info")
         results = []
 
@@ -1014,6 +1024,7 @@ class WebExplorer:
 
     def graphql_introspection(self, url):
         """Test GraphQL introspection query."""
+        url = safe_exec.validate_arg(url, field="url")
         self.log(f"Testing GraphQL introspection on {url}", "info")
         results = []
 
@@ -1100,6 +1111,7 @@ class WebExplorer:
 
     def jwt_analysis(self, url):
         """Analyze JWT tokens."""
+        url = safe_exec.validate_arg(url, field="url")
         self.log(f"Analyzing JWT tokens on {url}", "info")
         results = []
 
@@ -1210,6 +1222,7 @@ class WebExplorer:
 
     def oauth_testing(self, url):
         """Test OAuth flows."""
+        url = safe_exec.validate_arg(url, field="url")
         self.log(f"Testing OAuth on {url}", "info")
         results = []
 
@@ -1289,6 +1302,7 @@ class WebExplorer:
 
     def wordpress_scan(self, url):
         """WordPress specific checks."""
+        url = safe_exec.validate_arg(url, field="url")
         self.log(f"Scanning WordPress on {url}", "info")
         results = []
 
@@ -1371,6 +1385,7 @@ class WebExplorer:
 
     def drupal_scan(self, url):
         """Drupal specific checks."""
+        url = safe_exec.validate_arg(url, field="url")
         self.log(f"Scanning Drupal on {url}", "info")
         results = []
 
@@ -1456,6 +1471,7 @@ class WebExplorer:
 
     def joomla_scan(self, url):
         """Joomla specific checks."""
+        url = safe_exec.validate_arg(url, field="url")
         self.log(f"Scanning Joomla on {url}", "info")
         results = []
 
@@ -1550,6 +1566,7 @@ class WebExplorer:
 
     def backup_file_discovery(self, url):
         """Discover backup files."""
+        url = safe_exec.validate_arg(url, field="url")
         self.log(f"Searching for backup files on {url}", "info")
         results = []
 
@@ -1627,6 +1644,7 @@ class WebExplorer:
 
     def source_code_disclosure(self, url):
         """Check for source code exposure."""
+        url = safe_exec.validate_arg(url, field="url")
         self.log(f"Checking source code disclosure on {url}", "info")
         results = []
 
@@ -1718,6 +1736,7 @@ class WebExplorer:
 
     def clickjacking_test(self, url):
         """Test for clickjacking vulnerability."""
+        url = safe_exec.validate_arg(url, field="url")
         self.log(f"Testing clickjacking on {url}", "info")
         results = []
 
@@ -1798,6 +1817,7 @@ class WebExplorer:
 
     def open_redirect(self, url):
         """Test for open redirect vulnerabilities."""
+        url = safe_exec.validate_arg(url, field="url")
         self.log(f"Testing open redirect on {url}", "info")
         results = []
 

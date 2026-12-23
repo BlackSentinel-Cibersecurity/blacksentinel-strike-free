@@ -60,6 +60,7 @@ class BruteForceModule:
 
     def _run_hydra(self, target, service, username=None, wordlist=None, threads=4, extra_args=""):
         """Common hydra execution wrapper"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
 
@@ -109,6 +110,7 @@ class BruteForceModule:
 
     def ssh_bruteforce(self, target, username, wordlist=None, threads=4):
         """SSH brute force"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         self.log(f"Starting SSH brute force on {target}", "warning")
@@ -152,6 +154,7 @@ class BruteForceModule:
 
     def ssh_bruteforce_advanced(self, target, usernames=None, wordlist=None, threads=4):
         """Advanced SSH brute with multiple users"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         if usernames is None:
@@ -200,6 +203,7 @@ class BruteForceModule:
 
     def ftp_bruteforce(self, target, username, wordlist=None, threads=4):
         """FTP brute force"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         self.log(f"Starting FTP brute force on {target}", "warning")
@@ -242,6 +246,7 @@ class BruteForceModule:
 
     def ftp_bruteforce_advanced(self, target, usernames=None, wordlist=None, threads=4):
         """Advanced FTP brute with multiple users"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         if usernames is None:
@@ -290,6 +295,7 @@ class BruteForceModule:
 
     def http_bruteforce(self, target, username, wordlist=None, path="/", threads=4):
         """HTTP brute force"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         self.log(f"Starting HTTP brute force on {target}", "warning")
@@ -332,6 +338,7 @@ class BruteForceModule:
 
     def http_basic_brute(self, target, path="/", usernames=None, wordlist=None):
         """HTTP Basic Auth brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         if usernames is None:
@@ -407,6 +414,7 @@ class BruteForceModule:
 
     def http_form_brute(self, target, path="/login", user_field="username", pass_field="password", wordlist=None):
         """HTTP form brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
 
@@ -482,6 +490,7 @@ class BruteForceModule:
 
     def smb_bruteforce(self, target, username, wordlist=None, threads=4):
         """SMB brute force"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         self.log(f"Starting SMB brute force on {target}", "warning")
@@ -524,6 +533,7 @@ class BruteForceModule:
 
     def smb_bruteforce_advanced(self, target, usernames=None, wordlist=None):
         """Advanced SMB brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         if usernames is None:
@@ -572,6 +582,7 @@ class BruteForceModule:
 
     def mysql_bruteforce(self, target, username, wordlist=None, threads=4):
         """MySQL brute force"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         self.log(f"Starting MySQL brute force on {target}", "warning")
@@ -614,6 +625,7 @@ class BruteForceModule:
 
     def rdp_bruteforce(self, target, username, wordlist=None, threads=4):
         """RDP brute force"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         self.log(f"Starting RDP brute force on {target}", "warning")
@@ -656,6 +668,7 @@ class BruteForceModule:
 
     def mssql_bruteforce(self, target, usernames=None, wordlist=None):
         """MSSQL brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         if usernames is None:
@@ -704,6 +717,7 @@ class BruteForceModule:
 
     def oracle_bruteforce(self, target, usernames=None, wordlist=None):
         """Oracle TNS brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         if usernames is None:
@@ -752,6 +766,7 @@ class BruteForceModule:
 
     def postgresql_bruteforce(self, target, usernames=None, wordlist=None):
         """PostgreSQL brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         if usernames is None:
@@ -800,6 +815,7 @@ class BruteForceModule:
 
     def redis_bruteforce(self, target, wordlist=None):
         """Redis AUTH brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
 
@@ -859,6 +875,7 @@ class BruteForceModule:
 
     def mongodb_bruteforce(self, target, usernames=None, wordlist=None):
         """MongoDB brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         if usernames is None:
@@ -923,6 +940,7 @@ class BruteForceModule:
 
     def snmp_bruteforce(self, target, community_strings=None):
         """SNMP community brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if community_strings is None:
             community_strings = [
                 "public", "private", "community", "manager", "admin",
@@ -977,6 +995,7 @@ class BruteForceModule:
 
     def vnc_bruteforce(self, target, wordlist=None):
         """VNC brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
 
@@ -1001,6 +1020,7 @@ class BruteForceModule:
 
     def telnet_bruteforce(self, target, usernames=None, wordlist=None):
         """Telnet brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         if usernames is None:
@@ -1049,6 +1069,7 @@ class BruteForceModule:
 
     def smtp_bruteforce(self, target, usernames=None, wordlist=None):
         """SMTP brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         if usernames is None:
@@ -1145,6 +1166,7 @@ class BruteForceModule:
 
     def imap_bruteforce(self, target, usernames=None, wordlist=None):
         """IMAP brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         if usernames is None:
@@ -1193,6 +1215,7 @@ class BruteForceModule:
 
     def credential_stuffing(self, target, service, credential_file):
         """Credential list reuse"""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Starting credential stuffing on {target} for {service}", "warning")
         self.is_running = True
         self.stats["start_time"] = datetime.now().isoformat()
@@ -1251,6 +1274,7 @@ class BruteForceModule:
 
     def password_spray(self, target, service, password, usernames):
         """Single password against many users"""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Starting password spray on {target} for {service}", "warning")
         self.is_running = True
         self.stats["start_time"] = datetime.now().isoformat()

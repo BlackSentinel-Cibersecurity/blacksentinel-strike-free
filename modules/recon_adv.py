@@ -56,6 +56,7 @@ class ReconAdvanced:
 
     def osint_subdomain_enum(self, target):
         """Enumerate subdomains using amass."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[OSINT] Subdomain enumeration via amass: {target}", "info")
         try:
             amass = _require_tool("amass")
@@ -66,6 +67,7 @@ class ReconAdvanced:
 
     def osint_subfinder(self, target):
         """Enumerate subdomains using subfinder."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[OSINT] Subdomain enumeration via subfinder: {target}", "info")
         try:
             subfinder = _require_tool("subfinder")
@@ -76,6 +78,7 @@ class ReconAdvanced:
 
     def osint_harvest_emails(self, target):
         """Harvest emails and subdomains using theHarvester."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[OSINT] Email harvesting via theHarvester: {target}", "info")
         try:
             harvester = _require_tool("theHarvester")
@@ -86,6 +89,7 @@ class ReconAdvanced:
 
     def osint_whois_lookup(self, target):
         """Perform WHOIS lookup on target."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[OSINT] WHOIS lookup: {target}", "info")
         try:
             _require_tool("whois")
@@ -96,6 +100,7 @@ class ReconAdvanced:
 
     def osint_dns_history(self, target):
         """Query DNS history using dnsrecon."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[OSINT] DNS history lookup via dnsrecon: {target}", "info")
         try:
             dnsrecon = _require_tool("dnsrecon")
@@ -106,6 +111,7 @@ class ReconAdvanced:
 
     def osint_shodan_query(self, target):
         """Query Shodan for exposed services (requires SHODAN_API_KEY)."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[OSINT] Shodan query: {target}", "info")
         try:
             import os
@@ -119,6 +125,7 @@ class ReconAdvanced:
 
     def osint_crt_sh(self, target):
         """Query crt.sh for certificate transparency logs."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[OSINT] Certificate transparency lookup: {target}", "info")
         url = f"https://crt.sh/?q=%25.{target}&output=json"
         cmd = f'curl -s "{url}"'
@@ -139,6 +146,7 @@ class ReconAdvanced:
 
     def osint_waybackurls(self, target):
         """Retrieve archived URLs from Wayback Machine."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[OSINT] Wayback Machine URLs: {target}", "info")
         url = f"https://web.archive.org/cdx/search/cdx?url={target}/*&output=json&fl=timestamp,original&collapse=urlkey&limit=500"
         cmd = f'curl -s "{url}"'
@@ -154,6 +162,7 @@ class ReconAdvanced:
 
     def osint_social_media(self, target):
         """Search for social media profiles related to target."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[OSINT] Social media search: {target}", "info")
         sites = [
             "twitter.com", "linkedin.com", "facebook.com", "instagram.com",
@@ -169,6 +178,7 @@ class ReconAdvanced:
 
     def osint_github_dork(self, target):
         """Search GitHub for leaked secrets related to target."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[OSINT] GitHub dork search: {target}", "info")
         queries = [
             f'"{target}" password',
@@ -187,6 +197,7 @@ class ReconAdvanced:
 
     def osint_dns_dumpster(self, target):
         """Query DNSDumpster for DNS recon."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[OSINT] DNSDumpster lookup: {target}", "info")
         cmd = f'curl -s "https://dnsdumpster.com/" -d "targetip={target}" -L'
         output = self.run_command(cmd, timeout=30)
@@ -201,6 +212,7 @@ class ReconAdvanced:
 
     def osint_wappalyzer(self, target):
         """Detect technologies on target website using whatweb."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[OSINT] Technology detection via whatweb: {target}", "info")
         try:
             whatweb = _require_tool("whatweb")
@@ -212,6 +224,7 @@ class ReconAdvanced:
 
     def osint_leak_check(self, target):
         """Check for known breaches associated with target domain."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[OSINT] Breach check: {target}", "info")
         try:
             haveibeen = _require_tool("hibp")
@@ -224,6 +237,7 @@ class ReconAdvanced:
 
     def osint_ip_geolocate(self, target):
         """Geolocate an IP address using ipinfo.io."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[OSINT] IP geolocation: {target}", "info")
         cmd = f'curl -s "https://ipinfo.io/{target}/json"'
         output = self.run_command(cmd, timeout=15)
@@ -238,6 +252,7 @@ class ReconAdvanced:
 
     def osint_dig_records(self, target):
         """Query all DNS record types for target."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[OSINT] Full DNS record lookup via dig: {target}", "info")
         try:
             _require_tool("dig")
@@ -254,6 +269,7 @@ class ReconAdvanced:
 
     def osint_amass_active(self, target):
         """Active subdomain enumeration using amass intel."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[OSINT] Active recon via amass intel: {target}", "info")
         try:
             amass = _require_tool("amass")
@@ -268,6 +284,7 @@ class ReconAdvanced:
 
     def passive_dns_enum(self, target):
         """Passive DNS enumeration using multiple sources."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[PASSIVE] DNS enumeration: {target}", "info")
         try:
             _require_tool("dig")
@@ -287,6 +304,7 @@ class ReconAdvanced:
 
     def passive_reverse_dns(self, target):
         """Perform reverse DNS lookup."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[PASSIVE] Reverse DNS lookup: {target}", "info")
         try:
             _require_tool("dig")
@@ -298,6 +316,7 @@ class ReconAdvanced:
 
     def passive_whois_netblock(self, target):
         """WHOIS lookup to extract netblock and ASN information."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[PASSIVE] WHOIS netblock lookup: {target}", "info")
         try:
             _require_tool("whois")
@@ -316,6 +335,7 @@ class ReconAdvanced:
 
     def passive_ssl_cert_info(self, target):
         """Extract SSL/TLS certificate information."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[PASSIVE] SSL certificate info: {target}", "info")
         try:
             _require_tool("openssl")
@@ -328,6 +348,7 @@ class ReconAdvanced:
 
     def passive_mx_enum(self, target):
         """Enumerate mail exchange servers."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[PASSIVE] MX enumeration: {target}", "info")
         try:
             _require_tool("dig")
@@ -346,6 +367,7 @@ class ReconAdvanced:
 
     def passive_spf_check(self, target):
         """Check SPF record for target domain."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[PASSIVE] SPF record check: {target}", "info")
         try:
             _require_tool("dig")
@@ -362,6 +384,7 @@ class ReconAdvanced:
 
     def passive_dmarc_check(self, target):
         """Check DMARC record for target domain."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[PASSIVE] DMARC record check: {target}", "info")
         try:
             _require_tool("dig")
@@ -378,6 +401,7 @@ class ReconAdvanced:
 
     def passive_dkim_check(self, target, selectors=None):
         """Check common DKIM selectors for target domain."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[PASSIVE] DKIM record check: {target}", "info")
         try:
             _require_tool("dig")
@@ -408,6 +432,7 @@ class ReconAdvanced:
 
     def passive_ns_history(self, target):
         """Retrieve historical nameserver changes."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[PASSIVE] Nameserver history: {target}", "info")
         try:
             _require_tool("dig")
@@ -424,6 +449,7 @@ class ReconAdvanced:
 
     def passive_robots_sitemap(self, target):
         """Fetch robots.txt and sitemap.xml from target."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[PASSIVE] Robots.txt & Sitemap: {target}", "info")
         url = target if target.startswith("http") else f"http://{target}"
         url = url.rstrip("/")
@@ -442,6 +468,7 @@ class ReconAdvanced:
 
     def active_nmap_full(self, target):
         """Full TCP port scan with nmap (all 65535 ports)."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[ACTIVE] Full port scan: {target}", "info")
         try:
             nmap = _require_tool("nmap")
@@ -452,6 +479,7 @@ class ReconAdvanced:
 
     def active_nmap_service(self, target, ports="1-1000"):
         """Service and version detection scan."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[ACTIVE] Service detection scan: {target}", "info")
         try:
             nmap = _require_tool("nmap")
@@ -462,6 +490,7 @@ class ReconAdvanced:
 
     def active_nmap_scripts(self, target, script_cat="default"):
         """Run nmap NSE scripts by category."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[ACTIVE] NSE script scan ({script_cat}): {target}", "info")
         try:
             nmap = _require_tool("nmap")
@@ -472,6 +501,7 @@ class ReconAdvanced:
 
     def active_udp_scan(self, target):
         """Top 100 UDP port scan."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[ACTIVE] UDP scan: {target}", "info")
         try:
             nmap = _require_tool("nmap")
@@ -482,6 +512,7 @@ class ReconAdvanced:
 
     def active_vuln_scan(self, target):
         """Nmap vulnerability scan scripts."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[ACTIVE] Vulnerability scan: {target}", "info")
         try:
             nmap = _require_tool("nmap")
@@ -492,6 +523,7 @@ class ReconAdvanced:
 
     def active_web_screenshot(self, target):
         """Take screenshot of target website using cutycapt or chromium."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[ACTIVE] Web screenshot: {target}", "info")
         url = target if target.startswith("http") else f"http://{target}"
         try:
@@ -515,6 +547,7 @@ class ReconAdvanced:
 
     def active_nikto(self, target):
         """Run Nikto web server scanner."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[ACTIVE] Nikto scan: {target}", "info")
         try:
             nikto = _require_tool("nikto")
@@ -526,6 +559,7 @@ class ReconAdvanced:
 
     def active_http_headers(self, target):
         """Enumerate HTTP response headers."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[ACTIVE] HTTP header enumeration: {target}", "info")
         url = target if target.startswith("http") else f"http://{target}"
         cmd = f'curl -sI "{url}"'
@@ -554,6 +588,7 @@ class ReconAdvanced:
 
     def active_web_technologies(self, target):
         """Detect web technologies using whatweb with aggressive mode."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[ACTIVE] Technology fingerprinting: {target}", "info")
         try:
             whatweb = _require_tool("whatweb")
@@ -565,6 +600,7 @@ class ReconAdvanced:
 
     def active_http_methods(self, target):
         """Enumerate allowed HTTP methods."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[ACTIVE] HTTP methods enumeration: {target}", "info")
         url = target if target.startswith("http") else f"http://{target}"
         cmd = f'curl -s -X OPTIONS -I "{url}" 2>/dev/null'
@@ -588,6 +624,7 @@ class ReconAdvanced:
 
     def net_discover_hosts(self, target):
         """Discover live hosts on a network range using nmap."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[NET] Host discovery: {target}", "info")
         try:
             nmap = _require_tool("nmap")
@@ -598,6 +635,7 @@ class ReconAdvanced:
 
     def net_traceroute(self, target):
         """Perform traceroute to target."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[NET] Traceroute: {target}", "info")
         try:
             import platform
@@ -612,6 +650,7 @@ class ReconAdvanced:
 
     def net_route_map(self, target):
         """Map network routes to target."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[NET] Route mapping: {target}", "info")
         try:
             _require_tool("traceroute")
@@ -630,6 +669,7 @@ class ReconAdvanced:
 
     def net_banner_grab(self, target, ports=None):
         """Grab banners from common ports."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[NET] Banner grabbing: {target}", "info")
         if ports is None:
             ports = [21, 22, 23, 25, 53, 80, 110, 143, 443, 993, 995, 3306, 3389, 5432, 8080, 8443]
@@ -644,6 +684,7 @@ class ReconAdvanced:
 
     def net_tcp_connect(self, target, ports=None):
         """Test TCP connectivity to target ports."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[NET] TCP connectivity test: {target}", "info")
         if ports is None:
             ports = [21, 22, 23, 25, 53, 80, 110, 143, 443, 993, 995, 3306, 3389, 5432, 8080, 8443]
@@ -661,6 +702,7 @@ class ReconAdvanced:
 
     def run_osint(self, target):
         """Run all OSINT methods and return combined results."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Running full OSINT recon on {target}", "info")
         results = {}
         methods = [
@@ -691,6 +733,7 @@ class ReconAdvanced:
 
     def run_passive(self, target):
         """Run all passive recon methods and return combined results."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Running full passive recon on {target}", "info")
         results = {}
         methods = [
@@ -717,6 +760,7 @@ class ReconAdvanced:
 
     def run_active(self, target):
         """Run all active recon methods and return combined results."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Running full active recon on {target}", "info")
         results = {}
         methods = [
@@ -741,6 +785,7 @@ class ReconAdvanced:
 
     def run_network(self, target):
         """Run all network recon methods and return combined results."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Running full network recon on {target}", "info")
         results = {}
         methods = [
@@ -762,6 +807,7 @@ class ReconAdvanced:
 
     def run_all(self, target):
         """Run complete advanced reconnaissance suite."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Starting full advanced recon on {target}", "info")
         sections = {
             "OSINT": self.run_osint,

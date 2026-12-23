@@ -27,9 +27,19 @@ class RootkitDetection:
             self.callback(message, level)
 
     def run_command(self, cmd, timeout=30):
-        """Execute a shell command and return stdout."""
+        """Run a fixed local-inspection command and return stdout.
+
+        This is a local rootkit detector: the commands are developer-authored
+        constants that legitimately need shell features (``&&``, ``for``,
+        ``$(uname -r)`` ...). They run through the single audited shell helper so
+        the checks actually execute -- a check that silently fails to run must
+        never look like a clean result. The only interpolated values are local
+        filesystem names (a PID, a path, a ``.ko`` name); a rootkit could plant a
+        maliciously-named file, so every such value is wrapped with
+        ``safe_exec.quote()`` at the call site before it reaches this method.
+        """
         try:
-            result = safe_exec.completed_pipe(cmd, timeout=timeout)
+            result = safe_exec.sh(cmd, timeout=timeout)
             return result.stdout.strip()
         except subprocess.TimeoutExpired:
             return "TIMEOUT: Command exceeded time limit"
@@ -67,7 +77,7 @@ class RootkitDetection:
             results.append(f"Suspicious env vars: {suspicious_envs}")
 
         for profile in ["/etc/profile", "/etc/profile.d/*.sh"]:
-            content = self.run_command(f"grep -l 'LD_PRELOAD' {profile} 2>/dev/null")
+            content = self.run_command(f"grep -l 'LD_PRELOAD' {safe_exec.quote(profile)} 2>/dev/null")
             if content:
                 results.append(f"LD_PRELOAD reference found in: {content}")
 
@@ -114,7 +124,7 @@ class RootkitDetection:
             results.append("No hidden processes detected via /proc vs ps comparison")
 
         for pid in list(ps_pids)[:20]:
-            exe_link = self.run_command(f"readlink /proc/{pid}/exe 2>/dev/null")
+            exe_link = self.run_command(f"readlink /proc/{safe_exec.quote(str(pid))}/exe 2>/dev/null")
             if exe_link and "[deleted]" in exe_link:
                 results.append(f"PID {pid} has deleted executable: {exe_link}")
 
@@ -401,7 +411,7 @@ class RootkitDetection:
         if auth_keys:
             for keyfile in auth_keys.split("\n"):
                 if keyfile.strip():
-                    content = self.run_command(f"cat {keyfile.strip()} 2>/dev/null")
+                    content = self.run_command(f"cat {safe_exec.quote(keyfile.strip())} 2>/dev/null")
                     if content:
                         results.append(f"Keys in {keyfile.strip()}:\n{content}")
 
@@ -446,7 +456,7 @@ class RootkitDetection:
 
         for path in known_rootkit_paths:
             if os.path.exists(path):
-                stat_info = self.run_command(f"ls -la {path} 2>/dev/null")
+                stat_info = self.run_command(f"ls -la {safe_exec.quote(path)} 2>/dev/null")
                 results.append(f"Rootkit artifact found: {path} - {stat_info}")
 
         dev_hidden = self.run_command(
@@ -510,7 +520,7 @@ class RootkitDetection:
         key_files = ["/etc/passwd", "/etc/shadow", "/etc/group", "/etc/sudoers"]
         for f in key_files:
             if os.path.exists(f):
-                stat_out = self.run_command(f"stat {f} 2>/dev/null")
+                stat_out = self.run_command(f"stat {safe_exec.quote(f)} 2>/dev/null")
                 if stat_out:
                     results.append(f"Timestamp for {f}:\n{stat_out}")
 
@@ -1558,7 +1568,7 @@ class RootkitDetection:
 
         binaries = ["/bin/ls", "/bin/cat", "/usr/bin/ssh"]
         for binary in binaries:
-            ldd_out = self.run_command(f"ldd {binary} 2>/dev/null")
+            ldd_out = self.run_command(f"ldd {safe_exec.quote(binary)} 2>/dev/null")
             if ldd_out and "not a dynamic" not in ldd_out:
                 results.append(f"Libraries for {binary}:\n{ldd_out}")
 
@@ -1611,7 +1621,7 @@ class RootkitDetection:
         if ko_files:
             for ko in ko_files.split("\n"):
                 if ko.strip():
-                    ko_hash = self.run_command(f"sha256sum {ko.strip()} 2>/dev/null")
+                    ko_hash = self.run_command(f"sha256sum {safe_exec.quote(ko.strip())} 2>/dev/null")
                     if ko_hash:
                         results.append(f"Module hash: {ko_hash}")
 

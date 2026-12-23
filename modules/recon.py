@@ -66,6 +66,7 @@ class ReconModule:
     # ───────────────────────────────────────────────────────────
     def port_scan(self, target, ports="top1000"):
         """Multi-port scan with nmap. ports: 'top1000', 'full', 'top100', or comma-separated."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Starting port scan on {target} (ports={ports})", "info")
         nmap = _require_tool("nmap")
 
@@ -107,6 +108,7 @@ class ReconModule:
     # ───────────────────────────────────────────────────────────
     def service_version_scan(self, target, ports=None):
         """Detailed service and version detection."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Running service/version detection on {target}", "info")
         nmap = _require_tool("nmap")
 
@@ -147,6 +149,7 @@ class ReconModule:
     # ───────────────────────────────────────────────────────────
     def os_fingerprint(self, target):
         """OS detection with nmap -O."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Performing OS fingerprint on {target}", "info")
         nmap = _require_tool("nmap")
 
@@ -177,6 +180,7 @@ class ReconModule:
     # ───────────────────────────────────────────────────────────
     def script_scan(self, target, scripts="default"):
         """Nmap NSE script scanning. scripts: 'default', 'safe', 'vuln', comma-separated."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Running NSE script scan on {target} (scripts={scripts})", "info")
         nmap = _require_tool("nmap")
 
@@ -211,6 +215,7 @@ class ReconModule:
     # ───────────────────────────────────────────────────────────
     def ssl_scan(self, target):
         """SSL/TLS configuration analysis using nmap --script ssl-* and sslscan if available."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Running SSL/TLS scan on {target}", "info")
         results = {"target": target, "tls": [], "cert": [], "vulns": [], "timestamp": datetime.now().isoformat()}
 
@@ -248,6 +253,7 @@ class ReconModule:
     # ───────────────────────────────────────────────────────────
     def banner_grab(self, target, ports=None):
         """Grab service banners from target ports."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Grabbing banners from {target}", "info")
 
         if ports is None:
@@ -294,6 +300,7 @@ class ReconModule:
     # ───────────────────────────────────────────────────────────
     def waf_detection(self, target):
         """Detect WAF/IDS presence using wafw00f and fingerprinting."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Checking for WAF/IDS on {target}", "info")
 
         result = {
@@ -336,6 +343,7 @@ class ReconModule:
     # ───────────────────────────────────────────────────────────
     def traceroute(self, target):
         """Network path discovery using traceroute."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Running traceroute to {target}", "info")
 
         # Determine tool
@@ -379,6 +387,7 @@ class ReconModule:
     # ───────────────────────────────────────────────────────────
     def dns_zone_transfer(self, domain):
         """Attempt DNS zone transfer from nameservers."""
+        domain = safe_exec.validate_arg(domain, field="domain")
         self.log(f"Attempting DNS zone transfer for {domain}", "info")
         _require_tool("dig")
 
@@ -421,6 +430,7 @@ class ReconModule:
     # ───────────────────────────────────────────────────────────
     def dns_bruteforce(self, domain, wordlist=None):
         """DNS subdomain brute-force resolution."""
+        domain = safe_exec.validate_arg(domain, field="domain")
         if wordlist is None:
             wordlist = _find_wordlist()
         self.log(f"DNS subdomain brute-force on {domain}", "info")
@@ -513,6 +523,7 @@ class ReconModule:
     # ───────────────────────────────────────────────────────────
     def certificate_transparency(self, domain):
         """Search Certificate Transparency logs via crt.sh."""
+        domain = safe_exec.validate_arg(domain, field="domain")
         self.log(f"Searching CT logs for {domain}", "info")
 
         url = f"https://crt.sh/?q=%25.{domain}&output=json"
@@ -555,6 +566,7 @@ class ReconModule:
     # ───────────────────────────────────────────────────────────
     def shodan_lookup(self, target):
         """Shodan search for a target IP/host (API key optional via SHODAN_API_KEY env)."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Shodan lookup for {target}", "info")
         import os
         import urllib.parse
@@ -616,6 +628,7 @@ class ReconModule:
     # ───────────────────────────────────────────────────────────
     def censys_lookup(self, target):
         """Censys search for a target (API key optional via CENSYS_API_ID and CENSYS_API_SECRET env)."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Censys lookup for {target}", "info")
         import os
 
@@ -670,6 +683,7 @@ class ReconModule:
     # ───────────────────────────────────────────────────────────
     def dns_enumeration(self, domain):
         """DNS Enumeration"""
+        domain = safe_exec.validate_arg(domain, field="domain")
         self.log(f"Starting DNS enumeration for {domain}", "info")
 
         results = {
@@ -712,6 +726,7 @@ class ReconModule:
 
     def whois_lookup(self, domain):
         """Lookup WHOIS"""
+        domain = safe_exec.validate_arg(domain, field="domain")
         self.log(f"Performing WHOIS lookup for {domain}", "info")
 
         try:
@@ -753,6 +768,7 @@ class ReconModule:
 
     def email_harvesting(self, domain):
         """Harvest emails"""
+        domain = safe_exec.validate_arg(domain, field="domain")
         self.log(f"Harvesting emails from {domain}", "info")
         emails = set()
 
@@ -811,6 +827,7 @@ class ReconModule:
 
     def subdomain_bruteforce(self, domain, wordlist=None):
         """Subdomain brute force"""
+        domain = safe_exec.validate_arg(domain, field="domain")
         if wordlist is None:
             wordlist = _find_wordlist()
         self.log(f"Starting subdomain brute force for {domain}", "info")

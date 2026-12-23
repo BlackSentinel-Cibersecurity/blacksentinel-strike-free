@@ -1338,6 +1338,7 @@ class MITREAttack:
 
     def run_full_scan(self, target):
         """Execute all techniques against a target"""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[*] Starting full MITRE ATT&CK scan against {target}")
         all_techniques = self.get_all_techniques()
         results = {}

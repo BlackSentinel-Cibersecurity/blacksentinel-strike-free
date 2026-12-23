@@ -36,6 +36,7 @@ class ForensicAdvanced:
 
     def disk_image_acquisition(self, target, output_path=_EVIDENCE_DIR):
         """Create a forensic disk image of the target."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             cmd = f"dd if={target} of={output_path}/disk_image.dd bs=4M status=progress conv=noerror,sync"
             output = self.run_command(cmd, timeout=300)
@@ -47,6 +48,7 @@ class ForensicAdvanced:
 
     def disk_partition_analysis(self, target):
         """Analyze disk partitions on target."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"fdisk -l {target}")
             result = f"Partition Analysis for {target}\n{output}"
@@ -57,6 +59,7 @@ class ForensicAdvanced:
 
     def disk_filesystem_forensics(self, target):
         """Perform filesystem-level forensics using sleuthkit."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"fls -r -m / {target}")
             result = f"Filesystem Forensics (Sleuthkit fls)\nTarget: {target}\n{output}"
@@ -67,6 +70,7 @@ class ForensicAdvanced:
 
     def disk_file_recovery(self, target, output_dir=_RECOVERED_DIR):
         """Attempt file recovery from disk using photorec."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             cmd = f"photorec /cmd {target} search /output={output_dir}"
             output = self.run_command(cmd, timeout=120)
@@ -78,6 +82,7 @@ class ForensicAdvanced:
 
     def disk_volume_shadow_copy(self, target):
         """Analyze Volume Shadow Copies on target."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"vssadmin list shadows /for={target}")
             result = f"Volume Shadow Copy Analysis\nTarget: {target}\n{output}"
@@ -88,6 +93,7 @@ class ForensicAdvanced:
 
     def disk_boot_sector_analysis(self, target):
         """Analyze the boot sector of a disk."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"xxd -l 512 {target}")
             result = f"Boot Sector Analysis\nTarget: {target}\n{output}"
@@ -98,6 +104,7 @@ class ForensicAdvanced:
 
     def disk_mbr_analysis(self, target):
         """Analyze the Master Boot Record."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"fdisk -l {target} 2>/dev/null | head -20")
             mbr_dump = self.run_command(f"xxd -l 446 {target}")
@@ -109,6 +116,7 @@ class ForensicAdvanced:
 
     def disk_bad_sector_scan(self, target):
         """Scan for bad sectors on target disk."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"badblocks -v -s {target}", timeout=120)
             result = f"Bad Sector Scan\nTarget: {target}\n{output}"
@@ -119,6 +127,7 @@ class ForensicAdvanced:
 
     def disk_metadata_extraction(self, target):
         """Extract metadata from disk image using imagemagick/exiftool."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"exiftool {target} 2>/dev/null || identify -verbose {target} 2>/dev/null")
             result = f"Metadata Extraction\nTarget: {target}\n{output}"
@@ -129,6 +138,7 @@ class ForensicAdvanced:
 
     def disk_timeline_analysis(self, target):
         """Generate filesystem timeline from disk image."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"fls -r -m / {target} 2>/dev/null | mactime -b - -d")
             result = f"Disk Timeline Analysis\nTarget: {target}\n{output}"
@@ -143,6 +153,7 @@ class ForensicAdvanced:
 
     def memory_dump_acquisition(self, target):
         """Acquire a memory dump from target system."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(
                 f"dumpit /output {target}/memory_dump.raw 2>/dev/null || liME /target {target}/memory_dump.raw")
@@ -154,6 +165,7 @@ class ForensicAdvanced:
 
     def memory_process_list(self, target):
         """List processes from memory dump using volatility."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"volatility -f {target} --profile=Win10x64 pslist 2>/dev/null")
             result = f"Memory Process List\nTarget: {target}\n{output}"
@@ -164,6 +176,7 @@ class ForensicAdvanced:
 
     def memory_network_connections(self, target):
         """Extract network connections from memory dump."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"volatility -f {target} --profile=Win10x64 netscan 2>/dev/null")
             result = f"Memory Network Connections\nTarget: {target}\n{output}"
@@ -174,6 +187,7 @@ class ForensicAdvanced:
 
     def memory_dll_list(self, target):
         """List loaded DLLs from memory dump."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"volatility -f {target} --profile=Win10x64 dlllist 2>/dev/null")
             result = f"Memory DLL List\nTarget: {target}\n{output}"
@@ -184,6 +198,7 @@ class ForensicAdvanced:
 
     def memory_handle_analysis(self, target):
         """Analyze open handles from memory dump."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"volatility -f {target} --profile=Win10x64 handles 2>/dev/null")
             result = f"Memory Handle Analysis\nTarget: {target}\n{output}"
@@ -194,6 +209,7 @@ class ForensicAdvanced:
 
     def memory_registry_analysis(self, target):
         """Extract registry hives from memory dump."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"volatility -f {target} --profile=Win10x64 hivelist 2>/dev/null")
             result = f"Memory Registry Analysis\nTarget: {target}\n{output}"
@@ -204,6 +220,7 @@ class ForensicAdvanced:
 
     def memory_malfind(self, target):
         """Detect injected code/malware in memory."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"volatility -f {target} --profile=Win10x64 malfind 2>/dev/null")
             result = f"Memory Malware Detection (Malfind)\nTarget: {target}\n{output}"
@@ -214,6 +231,7 @@ class ForensicAdvanced:
 
     def memory_cmdline(self, target):
         """Extract command line arguments from memory."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"volatility -f {target} --profile=Win10x64 cmdline 2>/dev/null")
             result = f"Memory Command Line Analysis\nTarget: {target}\n{output}"
@@ -224,6 +242,7 @@ class ForensicAdvanced:
 
     def memory_filescan(self, target):
         """Scan for files in memory dump."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"volatility -f {target} --profile=Win10x64 filescan 2>/dev/null")
             result = f"Memory File Scan\nTarget: {target}\n{output}"
@@ -234,6 +253,7 @@ class ForensicAdvanced:
 
     def memory_netscan_vol(self, target):
         """Network scan using volatility plugin."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"volatility -f {target} --profile=Win10x64 netstat 2>/dev/null")
             result = f"Memory Network Scan (netstat)\nTarget: {target}\n{output}"
@@ -248,6 +268,7 @@ class ForensicAdvanced:
 
     def network_pcap_analysis(self, target):
         """Analyze a PCAP file for network forensics."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"tshark -r {target} -q -z conv,tcp 2>/dev/null")
             result = f"PCAP Analysis\nTarget: {target}\n{output}"
@@ -258,6 +279,7 @@ class ForensicAdvanced:
 
     def network_dns_forensics(self, target):
         """Analyze DNS traffic from network capture."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"tshark -r {target} -Y dns -T fields -e dns.qry.name 2>/dev/null | sort -u")
             result = f"DNS Forensics\nTarget: {target}\n{output}"
@@ -268,6 +290,7 @@ class ForensicAdvanced:
 
     def network_http_forensics(self, target):
         """Analyze HTTP traffic from network capture."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(
                 f"tshark -r {target} -Y http -T fields -e http.request.method -e http.request.uri -e http.host 2>/dev/null")
@@ -279,6 +302,7 @@ class ForensicAdvanced:
 
     def network_packet_extraction(self, target, filter_proto="tcp"):
         """Extract packets filtered by protocol."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"tshark -r {target} -Y {filter_proto} -c 100 2>/dev/null")
             result = f"Packet Extraction (Protocol: {filter_proto})\nTarget: {target}\n{output}"
@@ -289,6 +313,7 @@ class ForensicAdvanced:
 
     def network_flow_analysis(self, target):
         """Analyze network flow/conversation statistics."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"tshark -r {target} -q -z flow,tcp 2>/dev/null")
             result = f"Network Flow Analysis\nTarget: {target}\n{output}"
@@ -299,6 +324,7 @@ class ForensicAdvanced:
 
     def network_tls_forensics(self, target):
         """Analyze TLS/SSL handshake traffic."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(
                 f"tshark -r {target} -Y tls.handshake -T fields -e tls.handshake.extensions_server_name -e tls.handshake.type 2>/dev/null")
@@ -310,6 +336,7 @@ class ForensicAdvanced:
 
     def network_suspicious_ips(self, target):
         """Identify suspicious IP addresses from traffic."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(
                 f"tshark -r {target} -T fields -e ip.src -e ip.dst 2>/dev/null | sort | uniq -c | sort -rn | head -20")
@@ -321,6 +348,7 @@ class ForensicAdvanced:
 
     def network_ftp_forensics(self, target):
         """Analyze FTP traffic for credentials and commands."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(
                 f"tshark -r {target} -Y ftp -T fields -e ftp.request.command -e ftp.request.arg 2>/dev/null")
@@ -332,6 +360,7 @@ class ForensicAdvanced:
 
     def network_smtp_forensics(self, target):
         """Analyze SMTP/email traffic."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(
                 f"tshark -r {target} -Y smtp -T fields -e smtp.req.parameter -e smtp.command 2>/dev/null")
@@ -343,6 +372,7 @@ class ForensicAdvanced:
 
     def network_statistical_summary(self, target):
         """Generate statistical summary of network capture."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"tshark -r {target} -q -z io,phs -z conv,ip -z http,tree 2>/dev/null")
             result = f"Network Statistical Summary\nTarget: {target}\n{output}"
@@ -357,6 +387,7 @@ class ForensicAdvanced:
 
     def mobile_device_info(self, target):
         """Extract device information from mobile device."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(
                 f"adb -s {target} shell getprop 2>/dev/null || ideviceinfo -u {target} 2>/dev/null")
@@ -368,6 +399,7 @@ class ForensicAdvanced:
 
     def mobile_app_list(self, target):
         """List installed applications on mobile device."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(
                 f"adb -s {target} shell pm list packages -f 2>/dev/null || ideviceinstaller -l 2>/dev/null")
@@ -379,6 +411,7 @@ class ForensicAdvanced:
 
     def mobile_sms_extraction(self, target):
         """Extract SMS messages from Android device."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"adb -s {target} shell content query --uri content://sms 2>/dev/null")
             result = f"SMS Extraction\nTarget: {target}\n{output}"
@@ -389,6 +422,7 @@ class ForensicAdvanced:
 
     def mobile_call_log(self, target):
         """Extract call log from mobile device."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"adb -s {target} shell content query --uri content://call_log/calls 2>/dev/null")
             result = f"Call Log Extraction\nTarget: {target}\n{output}"
@@ -399,6 +433,7 @@ class ForensicAdvanced:
 
     def mobile_contacts(self, target):
         """Extract contacts from mobile device."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(
                 f"adb -s {target} shell content query --uri content://contacts/phones 2>/dev/null")
@@ -410,6 +445,7 @@ class ForensicAdvanced:
 
     def mobile_browser_forensics(self, target):
         """Extract browser history from mobile device."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             # nosec B608 - the SELECT is a constant string; {target} is the device serial
             # passed to 'adb -s' (now via shell-free execution), not interpolated into SQL.
@@ -423,6 +459,7 @@ class ForensicAdvanced:
 
     def mobile_wifi_forensics(self, target):
         """Extract WiFi connection history."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"adb -s {target} shell cat /data/misc/wifi/WifiConfigStore.xml 2>/dev/null")
             result = f"WiFi Forensics\nTarget: {target}\n{output}"
@@ -433,6 +470,7 @@ class ForensicAdvanced:
 
     def mobile_screenshot(self, target, output_path=_EVIDENCE_DIR):
         """Capture screenshot from mobile device."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(
                 f"adb -s {target} shell screencap -p /sdcard/screenshot.png && adb -s {target} pull /sdcard/screenshot.png {output_path}/")
@@ -444,6 +482,7 @@ class ForensicAdvanced:
 
     def mobile_file_extraction(self, target, remote_path="/sdcard/", output_path=_EVIDENCE_DIR):
         """Extract files from mobile device storage."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"adb -s {target} pull {remote_path} {output_path}/mobile_files/ 2>/dev/null")
             result = f"File Extraction\nTarget: {target}\nRemote: {remote_path}\nOutput: {output_path}/mobile_files/\n{output}"
@@ -454,6 +493,7 @@ class ForensicAdvanced:
 
     def mobile_logcat_analysis(self, target, lines=500):
         """Extract and analyze device logs."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             output = self.run_command(f"adb -s {target} logcat -d -t {lines} 2>/dev/null")
             result = f"Logcat Analysis (Last {lines} lines)\nTarget: {target}\n{output}"

@@ -31,13 +31,14 @@ This module is the single place that talks to :mod:`subprocess`. It offers:
   untrusted value first; see the function docstring.
 """
 
-import os
 import shlex
 import subprocess
 
 __all__ = [
     "UnsafeCommandError",
     "validate_target",
+    "validate_arg",
+    "validate_url",
     "quote",
     "run",
     "completed",
@@ -89,6 +90,37 @@ def quote(value):
     return shlex.quote(str(value))
 
 
+def validate_arg(value, *, field="arg"):
+    """Return ``value`` if it is safe as a single argument to a shell-free command.
+
+    Commands are executed as argv lists (no shell), so shell metacharacters in a
+    value are inert -- they can only ever be one argv token. The two things that
+    still matter are a leading ``-`` (which the tool would read as an option, e.g.
+    ``nmap --script=...`` or ``-oN/etc/file``) and whitespace/control characters
+    (which split the value into extra argv tokens, smuggling options, and which
+    are also the only way a value could open a new pipe stage in
+    :func:`run_capture`). This is laxer than :func:`validate_target` -- it allows
+    URLs, CIDRs and ``host:port`` -- and is the right check for a positional
+    target/url/host passed to a shell-free command. Use :func:`validate_target`
+    (also rejects metacharacters) or :func:`quote` for values that reach a shell.
+    """
+    if value is None or value == "":
+        raise UnsafeCommandError(f"empty {field} is not allowed")
+    s = str(value)
+    if any(ch.isspace() for ch in s) or any(ord(ch) < 0x20 for ch in s):
+        raise UnsafeCommandError(f"{field} contains whitespace/control chars: {s!r}")
+    if s.startswith("-"):
+        raise UnsafeCommandError(
+            f"refusing {field} that looks like a command option: {s!r}"
+        )
+    return s
+
+
+def validate_url(value, *, field="url"):
+    """Alias of :func:`validate_arg` for URL parameters (kept for readability)."""
+    return validate_arg(value, field=field)
+
+
 def _argv(cmd):
     """Normalise a command to an argv list without invoking a shell."""
     if isinstance(cmd, (list, tuple)):
@@ -127,33 +159,39 @@ def _parse_stage(tokens):
     while i < len(tokens):
         tok = tokens[i]
         nxt = tokens[i + 1] if i + 1 < len(tokens) else None
-        if tok in ("2>", "2>>"):
-            if nxt == "/dev/null" or nxt == "&1":
-                stderr_to = subprocess.DEVNULL if nxt == "/dev/null" else subprocess.STDOUT
-            elif nxt:
-                stderr_to = ("file", os.path.expanduser(nxt), tok == "2>>")
-            i += 2
-            continue
-        if tok == "2>/dev/null":
-            stderr_to = subprocess.DEVNULL
-            i += 1
-            continue
-        if tok in ("2>&1",):
+        # ONLY noise-suppression / stream-merge redirections are honoured, and
+        # only to /dev/null or &1. Any redirection to a real file (or stdin
+        # redirection) is refused -- a value interpolated into a command must
+        # never be able to add one (that was an arbitrary-file-write primitive),
+        # and real file output must be written from Python, not shell syntax.
+        if tok in ("2>/dev/null", "2>", "2>>"):
+            if tok == "2>/dev/null" or nxt == "/dev/null":
+                stderr_to = subprocess.DEVNULL
+                i += 1 if tok == "2>/dev/null" else 2
+                continue
+            if nxt == "&1":
+                stderr_to = subprocess.STDOUT
+                i += 2
+                continue
+            raise UnsafeCommandError(f"refusing stderr redirection to a file: {tok} {nxt!r}")
+        if tok == "2>&1":
             stderr_to = subprocess.STDOUT
             i += 1
-            continue
-        if tok in (">", ">>", "1>", "1>>"):
-            if nxt == "/dev/null":
-                stdout_to = subprocess.DEVNULL
-            elif nxt:
-                stdout_to = ("file", os.path.expanduser(nxt), tok.endswith(">>"))
-            i += 2
             continue
         if tok in (">/dev/null", "1>/dev/null"):
             stdout_to = subprocess.DEVNULL
             i += 1
             continue
-        argv.append(os.path.expanduser(tok) if tok.startswith("~") else tok)
+        if tok in (">", ">>", "1>", "1>>"):
+            if nxt == "/dev/null":
+                stdout_to = subprocess.DEVNULL
+                i += 2
+                continue
+            raise UnsafeCommandError(f"refusing stdout redirection to a file: {tok} {nxt!r}")
+        if tok == "<" or tok.startswith("<"):
+            raise UnsafeCommandError(f"refusing input redirection: {tok}")
+        # No ~ expansion: a shell would do it, we do not; the token is literal.
+        argv.append(tok)
         i += 1
     return argv, stdout_to, stderr_to
 
@@ -178,23 +216,15 @@ def _run_single_pipeline(segment, timeout, text):
                 raise UnsafeCommandError(f"empty command stage in: {segment!r}")
 
             stdin = prev_stdout
-            if idx < last and stdout_to is None:
+            # _parse_stage only ever yields None / DEVNULL / STDOUT (file
+            # redirections are refused), so there is no file-open path here.
+            if stdout_to is None:
                 stdout = subprocess.PIPE
-            elif stdout_to is None:
-                stdout = subprocess.PIPE  # capture final stage
-            elif isinstance(stdout_to, tuple):
-                fh = open(stdout_to[1], "a" if stdout_to[2] else "w")
-                open_files.append(fh)
-                stdout = fh
             else:
                 stdout = stdout_to
 
             if stderr_to is None:
                 stderr = subprocess.PIPE if idx == last else None
-            elif isinstance(stderr_to, tuple):
-                fh = open(stderr_to[1], "a" if stderr_to[2] else "w")
-                open_files.append(fh)
-                stderr = fh
             else:
                 stderr = stderr_to
 
@@ -316,29 +346,17 @@ def run(cmd, **kwargs):
         argv, stdout_to, stderr_to = [str(a) for a in cmd], None, None
     else:
         argv, stdout_to, stderr_to = _argv_and_redirects(cmd)
-    stdout = subprocess.PIPE if stdout_to is None else _resolve_redirect(stdout_to)
-    stderr = subprocess.PIPE if stderr_to is None else _resolve_redirect(stderr_to)
-    open_files = [fh for fh in (stdout, stderr) if hasattr(fh, "close")]
+    # stdout_to / stderr_to are only ever None / DEVNULL / STDOUT -- file
+    # redirections are refused by _parse_stage, so no file is ever opened here.
+    stdout = subprocess.PIPE if stdout_to is None else stdout_to
+    stderr = subprocess.PIPE if stderr_to is None else stderr_to
+    proc = subprocess.Popen(argv, stdout=stdout, stderr=stderr, text=text, **kwargs)
     try:
-        proc = subprocess.Popen(argv, stdout=stdout, stderr=stderr, text=text, **kwargs)
-        try:
-            out, err = proc.communicate(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            raise
-        return subprocess.CompletedProcess(argv, proc.returncode, out, err)
-    finally:
-        for fh in open_files:
-            try:
-                fh.close()
-            except Exception:
-                pass
-
-
-def _resolve_redirect(target):
-    if isinstance(target, tuple):  # ("file", path, append)
-        return open(target[1], "a" if target[2] else "w")
-    return target
+        out, err = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        raise
+    return subprocess.CompletedProcess(argv, proc.returncode, out, err)
 
 
 def completed(cmd, timeout=None, text=True):

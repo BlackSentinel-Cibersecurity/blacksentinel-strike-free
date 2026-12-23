@@ -93,6 +93,7 @@ class NetworkAttackModule:
     # ──────────────────────────────────────────────────────────
     def arp_spoofing_advanced(self, target, gateway, interface=None):
         """Advanced ARP spoofing with rate limiting and detection avoidance."""
+        target = safe_exec.validate_arg(target, field="target")
         self._require_scapy("arp_spoofing_advanced")
         self.log(f"[ARP-ADV] Starting advanced ARP spoofing: {target} <-> {gateway}", "warning")
         self.is_running = True
@@ -146,6 +147,7 @@ class NetworkAttackModule:
     # ──────────────────────────────────────────────────────────
     def dns_poisoning(self, target, fake_ip, domain):
         """DNS spoofing / poisoning – replies to DNS queries for *domain* with *fake_ip*."""
+        target = safe_exec.validate_arg(target, field="target")
         self._require_scapy("dns_poisoning")
         self.log(f"[DNS] Poisoning {domain} -> {fake_ip} for target {target}", "warning")
         self.is_running = True
@@ -616,6 +618,7 @@ class NetworkAttackModule:
     # ──────────────────────────────────────────────────────────
     def ndp_spoofing(self, target):
         """NDP spoofing – reply to Neighbor Solicitation with a fake mapping."""
+        target = safe_exec.validate_arg(target, field="target")
         self._require_scapy("ndp_spoofing")
         self.log(f"[NDP] Spoofing NDP for {target}", "warning")
         self.is_running = True
@@ -855,6 +858,7 @@ class NetworkAttackModule:
     # ──────────────────────────────────────────────────────────
     def mitm_proxy(self, target, port=8080):
         """Transparent MITM proxy – intercept and log HTTP traffic."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[MITM-P] Starting MITM proxy for {target} on port {port}", "warning")
         self.is_running = True
 
@@ -925,6 +929,7 @@ class NetworkAttackModule:
     # ──────────────────────────────────────────────────────────
     def session_hijacking(self, target):
         """HTTP session hijacking – sniff and extract session cookies from traffic."""
+        target = safe_exec.validate_arg(target, field="target")
         self._require_scapy("session_hijacking")
         self.log(f"[SESS] Sniffing HTTP sessions for {target}", "warning")
         self.is_running = True
