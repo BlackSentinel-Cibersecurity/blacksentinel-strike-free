@@ -477,7 +477,7 @@ class CloudAttack:
                     )
                     if acl and "AllUsers" in acl:
                         lines.append(f"[PUBLIC S3] {bucket} - ACL contains AllUsers")
-            sg_output = self.run_command(
+            sg_output = safe_exec.sh_text(
                 "aws ec2 describe-security-groups --query 'SecurityGroups[?IpPermissions[?IpRanges[?CidrIp==`0.0.0.0/0`]]].{GroupId:GroupId,GroupName:GroupName}' --output json",
                 timeout=30,
             )

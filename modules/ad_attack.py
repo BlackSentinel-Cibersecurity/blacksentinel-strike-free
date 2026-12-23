@@ -228,7 +228,7 @@ class ADAttack:
                 timeout=30
             )
         else:
-            output = self.run_command(
+            output = safe_exec.sh_text(
                 "samdump2 /tmp/registry/sam /tmp/registry/system 2>/dev/null || echo 'SAM files not available'",
                 timeout=30)
         self.results['sam'] = output
@@ -1176,21 +1176,21 @@ class ADAttack:
         """Get module version and tool availability"""
         self.log("[*] Checking tool availability")
         tools = {
-            'crackmapexec': self.run_command("which crackmapexec 2>/dev/null || echo 'not found'"),
-            'impacket': self.run_command("which impacket-smbclient 2>/dev/null || echo 'not found'"),
-            'smbclient': self.run_command("which smbclient 2>/dev/null || echo 'not found'"),
-            'ldapsearch': self.run_command("which ldapsearch 2>/dev/null || echo 'not found'"),
-            'enum4linux': self.run_command("which enum4linux 2>/dev/null || echo 'not found'"),
-            'xfreerdp': self.run_command("which xfreerdp 2>/dev/null || echo 'not found'"),
-            'evil-winrm': self.run_command("which evil-winrm 2>/dev/null || echo 'not found'"),
-            'secretsdump': self.run_command("which secretsdump.py 2>/dev/null || echo 'not found'"),
+            'crackmapexec': safe_exec.sh_text("which crackmapexec 2>/dev/null || echo 'not found'"),
+            'impacket': safe_exec.sh_text("which impacket-smbclient 2>/dev/null || echo 'not found'"),
+            'smbclient': safe_exec.sh_text("which smbclient 2>/dev/null || echo 'not found'"),
+            'ldapsearch': safe_exec.sh_text("which ldapsearch 2>/dev/null || echo 'not found'"),
+            'enum4linux': safe_exec.sh_text("which enum4linux 2>/dev/null || echo 'not found'"),
+            'xfreerdp': safe_exec.sh_text("which xfreerdp 2>/dev/null || echo 'not found'"),
+            'evil-winrm': safe_exec.sh_text("which evil-winrm 2>/dev/null || echo 'not found'"),
+            'secretsdump': safe_exec.sh_text("which secretsdump.py 2>/dev/null || echo 'not found'"),
         }
         return tools
 
     def cleanup_all(self):
         """Cleanup all temporary files"""
         self.log("[*] Cleaning up temporary files")
-        _ = self.run_command(
+        _ = safe_exec.sh_text(
             "rm -f /tmp/*.kirbi /tmp/*.ccache /tmp/*.txt 2>/dev/null || echo 'Cleanup complete'"
         )
         self.clear_captures()

@@ -52,6 +52,8 @@ __all__ = [
     "run_capture",
     "run_or",
     "run_lines",
+    "sh_text",
+    "run_first",
     "sh",
 ]
 
@@ -330,7 +332,47 @@ def run_or(argv, fallback=None, timeout=None):
     return (cp.stdout or "") + (cp.stderr or "")
 
 
-def run_lines(argv, contains=None, exclude=None, head=None, timeout=None):
+def run_first(argvs, fallback=None, timeout=None):
+    """Try each argv list in turn; return the first that runs (exit 0 or output).
+
+    Replaces a cross-tool ``a 2>/dev/null || b 2>/dev/null`` fallback where ``a``
+    and ``b`` are different tools (e.g. ``uname -a || systeminfo``). If none runs,
+    returns ``fallback`` or an explicit ``[could not run: ...]``.
+    """
+    tried = []
+    for argv in argvs:
+        tool = argv[0] if argv else "?"
+        tried.append(tool)
+        try:
+            cp = run(argv, timeout=timeout)
+        except (FileNotFoundError, subprocess.TimeoutExpired):
+            continue
+        out = (cp.stdout or "") + (cp.stderr or "")
+        if cp.returncode == 0 or out.strip():
+            return out
+    if fallback is not None:
+        return fallback
+    return f"[could not run: none of {tried} available]"
+
+
+def sh_text(cmd, timeout=None):
+    """Run a CONSTANT command string through the audited shell; return text.
+
+    For fixed local-inspection commands that genuinely use shell features
+    (``&&``, ``||``, ``;``, ``|``, ``$(...)``) and contain NO interpolated value.
+    Never pass an f-string with untrusted data here -- use argv helpers for that.
+    Returns stdout+stderr, or an explicit ``[could not run: ...]`` on failure.
+    """
+    try:
+        cp = sh(cmd, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return "[could not run: timed out]"
+    except Exception as exc:  # pragma: no cover - defensive
+        return f"[could not run: {exc}]"
+    return (cp.stdout or "") + (cp.stderr or "")
+
+
+def run_lines(argv, contains=None, exclude=None, head=None, tail=None, timeout=None):
     """Run ``argv`` shell-free and post-filter its output lines in Python.
 
     Replaces ``tool ... | grep [-i] PAT | grep -v X | head -N`` pipelines:
@@ -355,6 +397,8 @@ def run_lines(argv, contains=None, exclude=None, head=None, timeout=None):
         lines = [ln for ln in lines if not any(b.lower() in ln.lower() for b in bad)]
     if head is not None:
         lines = lines[:head]
+    if tail is not None:
+        lines = lines[-tail:]
     return "\n".join(lines)
 
 
