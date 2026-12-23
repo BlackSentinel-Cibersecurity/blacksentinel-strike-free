@@ -1074,19 +1074,7 @@ The pentesting has been completed successfully. It is recommended to follow the 
                 risk = report_data.get("risk_rating", {})
                 doc.add_paragraph(f"Overall Risk: {risk.get('overall', 'N/A')}")
                 doc.add_paragraph(
-                    f"Critical: {
-                        risk.get(
-                            'critical',
-                            0)}, High: {
-                        risk.get(
-                            'high',
-                            0)}, Medium: {
-                        risk.get(
-                            'medium',
-                            0)}, Low: {
-                                risk.get(
-                                    'low',
-                                    0)}")
+                    f"Critical: {risk.get('critical', 0)}, High: {risk.get('high', 0)}, Medium: {risk.get('medium', 0)}, Low: {risk.get('low', 0)}")
 
                 if "key_findings" in report_data:
                     doc.add_heading("Key Findings", level=2)

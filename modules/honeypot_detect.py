@@ -375,9 +375,7 @@ class HoneypotDetection:
         variance = sum((t - avg) ** 2 for t in times) / len(times)
         std_dev = variance ** 0.5
         if std_dev < 0.01 and avg < 1.0:
-            return f"[SUSPICIOUS] Unnaturally consistent latency (avg={
-                avg:.3f}ms, std={
-                std_dev:.3f}ms) - possible local honeypot"
+            return f"[SUSPICIOUS] Unnaturally consistent latency (avg={avg:.3f}ms, std={std_dev:.3f}ms) - possible local honeypot"
         return f"[INFO] Latency: avg={avg:.3f}ms, std={std_dev:.3f}ms"
 
     # ═════════════════════════════════════════════

@@ -1920,8 +1920,7 @@ class WebExplorer:
 
         self.log(f"Report generated: {total_findings} total findings", "info")
         self.log(
-            f"Risk level: {
-                report['summary']['risk_level']}",
+            f"Risk level: {report['summary']['risk_level']}",
             "warning" if report["summary"]["risk_level"] in (
                 "critical",
                 "high") else "info")

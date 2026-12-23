@@ -1339,10 +1339,7 @@ class BruteForceModule:
         }
 
         self.log(
-            f"Report generated: {
-                len(
-                    self.found_credentials)} credentials found in {
-                self.stats['total_attempts']} attempts",
+            f"Report generated: {len(self.found_credentials)} credentials found in {self.stats['total_attempts']} attempts",
             "success")
         return report
 

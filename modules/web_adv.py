@@ -1588,9 +1588,7 @@ class WebAdvanced:
             results.append(f"[*] Type Confusion Deserialization Test against: {url}\n")
             for item in type_payloads:
                 encoded = urllib.parse.quote(item["payload"])
-                test_url = f"{url}?{
-                    param or 'data'}={encoded}" if "?" not in url else f"{url}&{
-                    param or 'data'}={encoded}"
+                test_url = f"{url}?{param or 'data'}={encoded}" if "?" not in url else f"{url}&{param or 'data'}={encoded}"
                 cmd = (
                     f'{self.tool_paths["curl"]} -s -w "\\n%{{http_code}}" '
                     f'{shlex.quote(test_url)}'
@@ -1670,9 +1668,7 @@ class WebAdvanced:
             ]
             for test in test_payloads:
                 encoded = urllib.parse.quote(test["payload"])
-                test_url = f"{url}?{
-                    param or 'data'}={encoded}" if "?" not in url else f"{url}&{
-                    param or 'data'}={encoded}"
+                test_url = f"{url}?{param or 'data'}={encoded}" if "?" not in url else f"{url}&{param or 'data'}={encoded}"
                 start_time = time.time()
                 cmd = (
                     f'{self.tool_paths["curl"]} -s -w "\\n%{{time_total}}" '
