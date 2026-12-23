@@ -31,7 +31,9 @@ This module is the single place that talks to :mod:`subprocess`. It offers:
   untrusted value first; see the function docstring.
 """
 
+import os
 import shlex
+import stat
 import subprocess
 
 __all__ = [
@@ -88,6 +90,34 @@ def validate_target(value, *, allow_empty=False, field="target"):
 def quote(value):
     """Shell-quote a single value for use in a :func:`sh` command string."""
     return shlex.quote(str(value))
+
+
+# --- safe filesystem predicates ------------------------------------------- #
+# These replace shell `test`/`&&`/`||` probes so a decision is never made on a
+# word that a broken shell command failed to print. They always run and return
+# a reliable bool (missing/erroring paths count as the negative, never a crash).
+
+def path_exists(path):
+    return os.path.exists(path)
+
+
+def is_file(path):
+    return os.path.isfile(path)
+
+
+def is_readable(path):
+    return os.access(path, os.R_OK)
+
+
+def is_writable(path):
+    return os.access(path, os.W_OK)
+
+
+def is_socket(path):
+    try:
+        return stat.S_ISSOCK(os.stat(path).st_mode)
+    except OSError:
+        return False
 
 
 def validate_arg(value, *, field="arg"):
@@ -256,66 +286,66 @@ def _run_single_pipeline(segment, timeout, text):
                 pass
 
 
-def _split_top_level(cmd, operators):
-    """Split ``cmd`` on top-level occurrences of the given operators.
+def _run_argv_pipeline(stages, timeout, text):
+    """Run explicit argv-list stages piped together, no shell.
 
-    Returns a list alternating [segment, op, segment, op, ...]. Respects quotes
-    so an operator inside a quoted value is not treated as a separator.
+    ``stages`` is a list of argv lists, e.g. ``[["curl", url], ["head", "-20"]]``.
+    Because each value is already its own argv element, nothing a value contains
+    can open a new stage -- this is the safe way to express a pipeline. stderr of
+    every stage is discarded (equivalent to the ``2>/dev/null`` the shell
+    versions used); the final stage's stdout is captured.
     """
-    parts = []
-    buf = []
-    i = 0
-    quote_ch = None
-    n = len(cmd)
-    while i < n:
-        c = cmd[i]
-        if quote_ch:
-            buf.append(c)
-            if c == quote_ch:
-                quote_ch = None
-            i += 1
-            continue
-        if c in ("'", '"'):
-            quote_ch = c
-            buf.append(c)
-            i += 1
-            continue
-        matched = None
-        for op in operators:
-            if cmd.startswith(op, i):
-                matched = op
-                break
-        if matched:
-            parts.append("".join(buf).strip())
-            parts.append(matched)
-            buf = []
-            i += len(matched)
-            continue
-        buf.append(c)
-        i += 1
-    parts.append("".join(buf).strip())
-    return parts
+    argv_stages = [[str(a) for a in stage] for stage in stages]
+    procs = []
+    prev_stdout = None
+    last = len(argv_stages) - 1
+    try:
+        for idx, argv in enumerate(argv_stages):
+            if not argv:
+                raise UnsafeCommandError("empty pipeline stage")
+            proc = subprocess.Popen(
+                argv, stdin=prev_stdout,
+                stdout=subprocess.PIPE,
+                stderr=(subprocess.PIPE if idx == last else subprocess.DEVNULL),
+                text=text,
+            )
+            procs.append(proc)
+            if prev_stdout is not None:
+                prev_stdout.close()
+            prev_stdout = proc.stdout
+        final = procs[-1]
+        out, err = final.communicate(timeout=timeout)
+        for p in procs[:-1]:
+            try:
+                p.wait(timeout=1)
+            except Exception:
+                p.kill()
+        return out or "", err or "", final.returncode
+    except subprocess.TimeoutExpired:
+        for p in procs:
+            p.kill()
+        raise
 
 
 def run_capture(cmd, timeout=None, text=True):
-    """Execute a PIPELINE command line WITHOUT a shell; return ``(out, err, rc)``.
+    """Run a PIPELINE WITHOUT a shell; return ``(out, err, rc)``.
 
-    For commands that genuinely need a pipe (``a | b``) plus stdout/stderr
-    redirection, interpreted in Python and spawned with ``shell=False``. Stage
-    boundaries are the ``|`` tokens of the *template*; ``&&`` / ``||`` are NOT
-    interpreted (they stay inert argv tokens). Quotes are respected, so an
-    untrusted value wrapped with :func:`quote` can never introduce a new stage.
+    Preferred form: ``cmd`` is a list of argv lists -- one per pipe stage, e.g.
+    ``[["curl", url], ["head", "-20"]]``. Each value is its own argv element, so
+    nothing a value contains can ever open a new stage: safe for arbitrary input.
 
-    Because a bare ``|`` surrounded by spaces does start a new stage, any
-    untrusted value interpolated into a pipeline template must be free of
-    whitespace (a host/IP/URL always is) or wrapped with :func:`quote`. For
-    commands with no pipe, prefer :func:`run` / :func:`completed`, which never
-    interpret any operator and are safe for arbitrary input.
-
-    ``cmd`` may also be an argv list, which is run directly.
+    Legacy form: ``cmd`` is a command string. Stage boundaries are the ``|``
+    tokens of the *template*; ``&&`` / ``||`` are NOT interpreted and file
+    redirections are refused, but a bare ``|`` surrounded by spaces does start a
+    new stage, so any untrusted value interpolated into a string template must be
+    whitespace-free (a host/IP/URL always is) or wrapped with :func:`quote`.
+    Prefer the argv-list form, or :func:`run`/:func:`completed` for no-pipe
+    commands (which are safe for arbitrary input).
     """
     if isinstance(cmd, (list, tuple)):
-        proc = subprocess.run(
+        if cmd and isinstance(cmd[0], (list, tuple)):
+            return _run_argv_pipeline(cmd, timeout, text)  # list of argv stages
+        proc = subprocess.run(  # single argv list
             [str(a) for a in cmd], capture_output=True, text=text, timeout=timeout
         )
         return proc.stdout or "", proc.stderr or "", proc.returncode

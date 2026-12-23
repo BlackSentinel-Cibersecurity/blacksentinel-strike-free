@@ -74,11 +74,10 @@ class BruteForceModule:
             cmd_parts.extend(extra_args.split())
         cmd_parts.extend([target, service])
 
-        cmd = " ".join(cmd_parts)
-        self.log(f"Executing: {cmd}", "info")
+        self.log(f"Executing: {' '.join(cmd_parts)}", "info")
 
         try:
-            result = safe_exec.completed(cmd, timeout=600)
+            result = safe_exec.completed(cmd_parts, timeout=600)
             output = result.stdout + result.stderr
             return output
         except subprocess.TimeoutExpired:
@@ -118,7 +117,7 @@ class BruteForceModule:
         self.stats["start_time"] = datetime.now().isoformat()
         self.stats["services_tested"].append("ssh")
 
-        cmd = f"hydra -l {username} -P {wordlist} -t {threads} {target} ssh"
+        cmd = ["hydra", "-l", username, "-P", wordlist, "-t", str(threads), target, "ssh"]
 
         try:
             result = safe_exec.completed(cmd, timeout=600)
@@ -171,7 +170,7 @@ class BruteForceModule:
             if not self.is_running:
                 return ""
             self.log(f"Testing user: {user}", "info")
-            cmd = f"hydra -l {user} -P {wordlist} -t {threads} {target} ssh"
+            cmd = ["hydra", "-l", user, "-P", wordlist, "-t", str(threads), target, "ssh"]
             try:
                 result = safe_exec.completed(cmd, timeout=600)
                 output = result.stdout + result.stderr
@@ -211,7 +210,7 @@ class BruteForceModule:
         self.stats["start_time"] = datetime.now().isoformat()
         self.stats["services_tested"].append("ftp")
 
-        cmd = f"hydra -l {username} -P {wordlist} -t {threads} {target} ftp"
+        cmd = ["hydra", "-l", username, "-P", wordlist, "-t", str(threads), target, "ftp"]
 
         try:
             result = safe_exec.completed(cmd, timeout=600)
@@ -263,7 +262,7 @@ class BruteForceModule:
             if not self.is_running:
                 return ""
             self.log(f"Testing user: {user}", "info")
-            cmd = f"hydra -l {user} -P {wordlist} -t {threads} {target} ftp"
+            cmd = ["hydra", "-l", user, "-P", wordlist, "-t", str(threads), target, "ftp"]
             try:
                 result = safe_exec.completed(cmd, timeout=600)
                 output = result.stdout + result.stderr
@@ -303,7 +302,7 @@ class BruteForceModule:
         self.stats["start_time"] = datetime.now().isoformat()
         self.stats["services_tested"].append("http")
 
-        cmd = f"hydra -l {username} -P {wordlist} -t {threads} {target} http-get {path}"
+        cmd = ["hydra", "-l", username, "-P", wordlist, "-t", str(threads), target, "http-get", path]
 
         try:
             result = safe_exec.completed(cmd, timeout=600)
@@ -498,7 +497,7 @@ class BruteForceModule:
         self.stats["start_time"] = datetime.now().isoformat()
         self.stats["services_tested"].append("smb")
 
-        cmd = f"hydra -l {username} -P {wordlist} -t {threads} {target} smb"
+        cmd = ["hydra", "-l", username, "-P", wordlist, "-t", str(threads), target, "smb"]
 
         try:
             result = safe_exec.completed(cmd, timeout=600)
@@ -550,7 +549,7 @@ class BruteForceModule:
             if not self.is_running:
                 return ""
             self.log(f"Testing user: {user}", "info")
-            cmd = f"hydra -l {user} -P {wordlist} -t 4 {target} smb"
+            cmd = ["hydra", "-l", user, "-P", wordlist, "-t", "4", target, "smb"]
             try:
                 result = safe_exec.completed(cmd, timeout=600)
                 output = result.stdout + result.stderr
@@ -590,7 +589,7 @@ class BruteForceModule:
         self.stats["start_time"] = datetime.now().isoformat()
         self.stats["services_tested"].append("mysql")
 
-        cmd = f"hydra -l {username} -P {wordlist} -t {threads} {target} mysql"
+        cmd = ["hydra", "-l", username, "-P", wordlist, "-t", str(threads), target, "mysql"]
 
         try:
             result = safe_exec.completed(cmd, timeout=600)
@@ -633,7 +632,7 @@ class BruteForceModule:
         self.stats["start_time"] = datetime.now().isoformat()
         self.stats["services_tested"].append("rdp")
 
-        cmd = f"hydra -l {username} -P {wordlist} -t {threads} {target} rdp"
+        cmd = ["hydra", "-l", username, "-P", wordlist, "-t", str(threads), target, "rdp"]
 
         try:
             result = safe_exec.completed(cmd, timeout=600)
@@ -685,7 +684,7 @@ class BruteForceModule:
             if not self.is_running:
                 return ""
             self.log(f"Testing user: {user}", "info")
-            cmd = f"hydra -l {user} -P {wordlist} -t 4 {target} mssql"
+            cmd = ["hydra", "-l", user, "-P", wordlist, "-t", "4", target, "mssql"]
             try:
                 result = safe_exec.completed(cmd, timeout=600)
                 output = result.stdout + result.stderr
@@ -734,7 +733,7 @@ class BruteForceModule:
             if not self.is_running:
                 return ""
             self.log(f"Testing user: {user}", "info")
-            cmd = f"hydra -l {user} -P {wordlist} -t 4 {target} oracle-sid"
+            cmd = ["hydra", "-l", user, "-P", wordlist, "-t", "4", target, "oracle-sid"]
             try:
                 result = safe_exec.completed(cmd, timeout=600)
                 output = result.stdout + result.stderr
@@ -783,7 +782,7 @@ class BruteForceModule:
             if not self.is_running:
                 return ""
             self.log(f"Testing user: {user}", "info")
-            cmd = f"hydra -l {user} -P {wordlist} -t 4 {target} postgres"
+            cmd = ["hydra", "-l", user, "-P", wordlist, "-t", "4", target, "postgres"]
             try:
                 result = safe_exec.completed(cmd, timeout=600)
                 output = result.stdout + result.stderr
@@ -840,9 +839,10 @@ class BruteForceModule:
 
             self.stats["total_attempts"] += 1
 
-            cmd = f"echo AUTH {safe_exec.quote(password)} | nc -w 2 {safe_exec.validate_target(target)} 6379"
+            stages = [["echo", f"AUTH {password}"],
+                      ["nc", "-w", "2", safe_exec.validate_arg(target), "6379"]]
             try:
-                result = safe_exec.completed_pipe(cmd, timeout=5)
+                result = safe_exec.completed_pipe(stages, timeout=5)
                 output = result.stdout + result.stderr
 
                 if "+OK" in output:
@@ -1004,7 +1004,6 @@ class BruteForceModule:
         self.stats["start_time"] = datetime.now().isoformat()
         self.stats["services_tested"].append("vnc")
 
-        f"hydra -P {wordlist} -t 4 {target} vnc"
         output = self._run_hydra(target, "vnc", wordlist=wordlist)
         found = self._parse_hydra_output(output, "vnc", target)
 
@@ -1037,7 +1036,7 @@ class BruteForceModule:
             if not self.is_running:
                 return ""
             self.log(f"Testing user: {user}", "info")
-            cmd = f"hydra -l {user} -P {wordlist} -t 4 {target} telnet"
+            cmd = ["hydra", "-l", user, "-P", wordlist, "-t", "4", target, "telnet"]
             try:
                 result = safe_exec.completed(cmd, timeout=600)
                 output = result.stdout + result.stderr
@@ -1086,7 +1085,7 @@ class BruteForceModule:
             if not self.is_running:
                 return ""
             self.log(f"Testing user: {user}", "info")
-            cmd = f"hydra -l {user} -P {wordlist} -t 4 {target} smtp"
+            cmd = ["hydra", "-l", user, "-P", wordlist, "-t", "4", target, "smtp"]
             try:
                 result = safe_exec.completed(cmd, timeout=600)
                 output = result.stdout + result.stderr
@@ -1134,7 +1133,7 @@ class BruteForceModule:
             if not self.is_running:
                 return ""
             self.log(f"Testing user: {user}", "info")
-            cmd = f"hydra -l {user} -P {wordlist} -t 4 {target} pop3"
+            cmd = ["hydra", "-l", user, "-P", wordlist, "-t", "4", target, "pop3"]
             try:
                 result = safe_exec.completed(cmd, timeout=600)
                 output = result.stdout + result.stderr
@@ -1183,7 +1182,7 @@ class BruteForceModule:
             if not self.is_running:
                 return ""
             self.log(f"Testing user: {user}", "info")
-            cmd = f"hydra -l {user} -P {wordlist} -t 4 {target} imap"
+            cmd = ["hydra", "-l", user, "-P", wordlist, "-t", "4", target, "imap"]
             try:
                 result = safe_exec.completed(cmd, timeout=600)
                 output = result.stdout + result.stderr
@@ -1240,7 +1239,7 @@ class BruteForceModule:
             username, password = cred[0], cred[1]
             self.stats["total_attempts"] += 1
 
-            cmd = f"hydra -l {username} -p {password} {target} {service}"
+            cmd = ["hydra", "-l", username, "-p", password, target, service]
             try:
                 result = safe_exec.completed(cmd, timeout=30)
                 output = result.stdout + result.stderr
@@ -1288,7 +1287,7 @@ class BruteForceModule:
 
             self.stats["total_attempts"] += 1
 
-            cmd = f"hydra -l {username} -p {password} {target} {service}"
+            cmd = ["hydra", "-l", username, "-p", password, target, service]
             try:
                 result = safe_exec.completed(cmd, timeout=30)
                 output = result.stdout + result.stderr

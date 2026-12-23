@@ -773,8 +773,10 @@ class ReconModule:
         emails = set()
 
         try:
-            cmd = f'curl -s "https://www.google.com/search?q=%40{safe_exec.validate_target(domain, field="domain")}" | grep -oE "[a-zA-Z0-9._%+-]+@{domain}"'
-            result = safe_exec.completed_pipe(cmd, timeout=30)
+            dom = safe_exec.validate_arg(domain, field="domain")
+            stages = [["curl", "-s", f"https://www.google.com/search?q=%40{dom}"],
+                      ["grep", "-oE", f"[a-zA-Z0-9._%+-]+@{dom}"]]
+            result = safe_exec.completed_pipe(stages, timeout=30)
             if result.stdout:
                 emails.update(result.stdout.strip().split('\n'))
         except Exception:
@@ -795,6 +797,7 @@ class ReconModule:
 
     def technology_detection(self, url):
         """Detect technologies"""
+        url = safe_exec.validate_arg(url, field="url")
         self.log(f"Detecting technologies from {url}", "info")
         tech_stack = {"server": None, "language": None, "framework": None, "cms": None, "analytics": [], "security": []}
 

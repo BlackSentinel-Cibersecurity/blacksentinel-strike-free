@@ -102,8 +102,7 @@ class ContainerEscape:
             output_parts = []
             output_parts.append(f"[*] Target socket: {socket_path}")
 
-            result = self.run_command(f"test -S {socket_path} && echo 'socket_exists' || echo 'socket_missing'")
-            if "socket_missing" in result:
+            if not safe_exec.is_socket(socket_path):
                 output_parts.append(f"[!] Docker socket not found at {socket_path}")
                 self._log_result(technique, "\n".join(output_parts), False)
                 return "\n".join(output_parts)
@@ -613,8 +612,7 @@ class ContainerEscape:
             ]
             found_socket = None
             for path in socket_paths:
-                check = self.run_command(f"test -S {path} && echo 'found' || echo 'not_found'")
-                if "found" in check:
+                if safe_exec.is_socket(path):
                     found_socket = path
                     output_parts.append(f"[+] Found containerd socket at: {path}")
                     break
@@ -1759,10 +1757,10 @@ class ContainerEscape:
             selinux_restrictions = []
             test_files = ["/etc/shadow", "/etc/passwd", "/root/.ssh/authorized_keys"]
             for f in test_files:
-                check = self.run_command(f"test -r {f} && echo 'readable' || echo 'not_readable'")
-                if "readable" in check:
+                readable = safe_exec.is_readable(f)
+                if readable:
                     selinux_restrictions.append(f)
-                output_parts.append(f"[*] {f}: {check}")
+                output_parts.append(f"[*] {f}: {'readable' if readable else 'not_readable'}")
 
             output_parts.append("[*] Checking for SELinux bypass via procfs...")
             procfs_bypass = self.run_command(

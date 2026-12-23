@@ -315,3 +315,71 @@ def test_directory_bruteforce_invokes_tool_with_fake_gobuster(tmp_path, monkeypa
     wl.write_text("admin\n")
     found = WebExplorer().directory_bruteforce("http://target.test/", wordlist=str(wl))
     assert any(d["path"] == "/admin" and d["status"] == "200" for d in found), found
+
+
+# --------------------------------------------------------------------------- #
+# #1 (round 2): decisions no longer key off a word a broken operator printed
+# --------------------------------------------------------------------------- #
+def test_container_socket_escape_requires_real_socket(tmp_path):
+    """The Docker-socket escape must NOT proceed when the path is not a socket
+    (previously `test -S ... && echo exists || echo missing` printed neither, so
+    the absence of 'socket_missing' falsely triggered a privileged container)."""
+    from modules.container_escape import ContainerEscape
+    not_a_socket = tmp_path / "regular_file"
+    not_a_socket.write_text("x")
+    out = ContainerEscape().docker_socket_mount_escape(str(not_a_socket))
+    assert "not found" in out
+    assert "Docker socket found" not in out
+    assert "privileged escape container" not in out
+
+
+def test_safe_fs_predicates(tmp_path):
+    f = tmp_path / "f"
+    f.write_text("x")
+    assert safe_exec.is_file(str(f)) is True
+    assert safe_exec.is_socket(str(f)) is False
+    assert safe_exec.is_socket(str(tmp_path / "missing")) is False
+    assert safe_exec.is_writable(str(f)) is True
+    assert safe_exec.path_exists(str(f)) is True
+
+
+# --------------------------------------------------------------------------- #
+# #3: a value can never open a new pipe stage when stages are argv lists
+# --------------------------------------------------------------------------- #
+def test_pipe_argv_list_value_cannot_open_stage(marker):
+    # The malicious value is ONE argv element; the " | tee FILE | cat" inside it
+    # is inert text, not pipeline syntax.
+    evil = f"x | tee {marker} | cat"
+    out, _, _ = safe_exec.run_capture([["echo", evil], ["cat"]])
+    assert not marker.exists()
+    assert out.strip() == evil
+
+
+def test_pipe_argv_list_runs_real_pipeline():
+    out, _, rc = safe_exec.run_capture([["printf", "a\nb\na\n"], ["grep", "a"], ["wc", "-l"]])
+    assert out.strip() == "2"
+    assert rc == 0
+
+
+def test_bruteforce_hydra_is_argv_not_shell(monkeypatch):
+    """A `--evil` username is bound as the value of -l (argv), never a new
+    hydra option, and no shell is used."""
+    import modules.bruteforce as bf
+    seen = {}
+
+    def fake_completed(cmd, **kw):
+        seen["cmd"] = cmd
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(safe_exec, "completed", fake_completed)
+    scanner = bf.BruteForcer() if hasattr(bf, "BruteForcer") else None
+    if scanner is None:
+        import inspect
+        cls = next(c for _, c in inspect.getmembers(bf, inspect.isclass)
+                   if hasattr(c, "_run_hydra"))
+        scanner = cls()
+    scanner._run_hydra("1.2.3.4", "ssh", username="--evil-option", wordlist="/tmp/wl")
+    cmd = seen["cmd"]
+    assert isinstance(cmd, (list, tuple)), "hydra must be invoked as argv"
+    assert "--evil-option" in cmd
+    assert cmd[cmd.index("-l") + 1] == "--evil-option"  # bound to -l, inert
