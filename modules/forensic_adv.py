@@ -142,7 +142,7 @@ class ForensicAdvanced:
         """Generate filesystem timeline from disk image."""
         target = safe_exec.validate_arg(target, field="target")
         try:
-            output = self.run_command(f"fls -r -m / {target} 2>/dev/null | mactime -b - -d")
+            output = safe_exec.run_capture([["fls", "-r", "-m", "/", f"{target}"], ["mactime", "-b", "-", "-d"]])[0]
             result = f"Disk Timeline Analysis\nTarget: {target}\n{output}"
             self.results["disk_timeline"] = result
             return result
@@ -157,8 +157,9 @@ class ForensicAdvanced:
         """Acquire a memory dump from target system."""
         target = safe_exec.validate_arg(target, field="target")
         try:
-            output = self.run_command(
-                f"dumpit /output {target}/memory_dump.raw 2>/dev/null || liME /target {target}/memory_dump.raw")
+            output = safe_exec.run_first(
+                [["dumpit", "/output", f"{target}/memory_dump.raw"],
+                 ["liME", "/target", f"{target}/memory_dump.raw"]])
             result = f"Memory Dump Acquisition\nTarget: {target}\n{output}"
             self.results["memory_dump"] = result
             return result
@@ -283,7 +284,7 @@ class ForensicAdvanced:
         """Analyze DNS traffic from network capture."""
         target = safe_exec.validate_arg(target, field="target")
         try:
-            output = self.run_command(f"tshark -r {target} -Y dns -T fields -e dns.qry.name 2>/dev/null | sort -u")
+            output = safe_exec.run_capture([["tshark", "-r", f"{target}", "-Y", "dns", "-T", "fields", "-e", "dns.qry.name"], ["sort", "-u"]])[0]
             result = f"DNS Forensics\nTarget: {target}\n{output}"
             self.results["network_dns"] = result
             return result
@@ -340,8 +341,9 @@ class ForensicAdvanced:
         """Identify suspicious IP addresses from traffic."""
         target = safe_exec.validate_arg(target, field="target")
         try:
-            output = self.run_command(
-                f"tshark -r {target} -T fields -e ip.src -e ip.dst 2>/dev/null | sort | uniq -c | sort -rn | head -20")
+            output = safe_exec.run_capture(
+                [["tshark", "-r", f"{target}", "-T", "fields", "-e", "ip.src", "-e", "ip.dst"],
+                 ["sort"], ["uniq", "-c"], ["sort", "-rn"], ["head", "-20"]])[0]
             result = f"Suspicious IPs (Top Talkers)\nTarget: {target}\n{output}"
             self.results["network_ips"] = result
             return result
@@ -391,8 +393,8 @@ class ForensicAdvanced:
         """Extract device information from mobile device."""
         target = safe_exec.validate_arg(target, field="target")
         try:
-            output = self.run_command(
-                f"adb -s {target} shell getprop 2>/dev/null || ideviceinfo -u {target} 2>/dev/null")
+            output = safe_exec.run_first(
+                [["adb", "-s", f"{target}", "shell", "getprop"], ["ideviceinfo", "-u", f"{target}"]])
             result = f"Mobile Device Info\nTarget: {target}\n{output}"
             self.results["mobile_info"] = result
             return result
@@ -403,8 +405,8 @@ class ForensicAdvanced:
         """List installed applications on mobile device."""
         target = safe_exec.validate_arg(target, field="target")
         try:
-            output = self.run_command(
-                f"adb -s {target} shell pm list packages -f 2>/dev/null || ideviceinstaller -l 2>/dev/null")
+            output = safe_exec.run_first(
+                [["adb", "-s", f"{target}", "shell", "pm", "list", "packages", "-f"], ["ideviceinstaller", "-l"]])
             result = f"Installed Applications\nTarget: {target}\n{output}"
             self.results["mobile_apps"] = result
             return result
@@ -474,8 +476,9 @@ class ForensicAdvanced:
         """Capture screenshot from mobile device."""
         target = safe_exec.validate_arg(target, field="target")
         try:
-            output = self.run_command(
-                f"adb -s {target} shell screencap -p /sdcard/screenshot.png && adb -s {target} pull /sdcard/screenshot.png {output_path}/")
+            output = safe_exec.run_seq(
+                [["adb", "-s", f"{target}", "shell", "screencap", "-p", "/sdcard/screenshot.png"],
+                 ["adb", "-s", f"{target}", "pull", "/sdcard/screenshot.png", f"{output_path}/"]])
             result = f"Screenshot Capture\nTarget: {target}\nOutput: {output_path}/screenshot.png\n{output}"
             self.results["mobile_screenshot"] = result
             return result

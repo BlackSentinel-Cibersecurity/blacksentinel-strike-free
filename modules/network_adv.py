@@ -115,9 +115,15 @@ class NetworkAdvanced:
     def detect_port_scan(self, target):
         target = safe_exec.validate_arg(target, field="target")
         self._log(f"[*] Detecting if {target} is being port scanned")
-        output = self.run_command(
-            f"sudo tcpdump -i any host {target} -c 30 2>/dev/null | awk '{{print $3}}' | sort | uniq -c | sort -rn",
-            timeout=20)
+        import collections
+        _raw = safe_exec.run_or(
+            ["sudo", "tcpdump", "-i", "any", "host", target, "-c", "30"], timeout=20)
+        if _raw.startswith("[could not run"):
+            output = _raw
+        else:
+            _c = collections.Counter(
+                ln.split()[2] for ln in _raw.splitlines() if len(ln.split()) > 2)
+            output = "\n".join(f"{n} {ip}" for ip, n in _c.most_common())
         lines = [ln.strip() for ln in output.split('\n') if ln.strip()]
         for line in lines[:5]:
             parts = line.split()

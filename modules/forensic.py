@@ -527,7 +527,7 @@ class ForensicModule:
                 result["open_files"] = out.split("\n")[:200]
 
         if self._require_tool("netstat"):
-            out = self._run_cmd(f"netstat -tunap 2>/dev/null | grep {pid_str}")
+            out = safe_exec.run_lines(["netstat", "-tunap"], contains=pid_str)
             if out:
                 result["connections"] = out.split("\n")[:100]
 
@@ -537,7 +537,7 @@ class ForensicModule:
                 result["info"]["status"] = out
 
         if os.path.exists(f"/proc/{pid_str}/environ"):
-            out = self._run_cmd(f"cat /proc/{pid_str}/environ 2>/dev/null | tr '\\0' '\\n'")
+            out = safe_exec.run_capture([["cat", f"/proc/{pid_str}/environ"], ["tr", "\\0", "\\n"]])[0]
             if out:
                 result["info"]["environment"] = out.split("\n")[:50]
 
@@ -567,9 +567,10 @@ class ForensicModule:
                     timeline["events"].append(line.strip())
 
         if self._require_tool("find"):
-            out = self._run_cmd(
-                f"find {path} -type f -printf '%T+ %p\\n' 2>/dev/null | sort | head -500"
-            )
+            out = safe_exec.run_capture(
+                [["find", path, "-type", "f", "-printf", "%T+ %p\\n"],
+                 ["sort"], ["head", "-500"]]
+            )[0]
             if out:
                 lines = [ln for ln in out.split("\n") if ln]
                 timeline["events"].extend(lines)

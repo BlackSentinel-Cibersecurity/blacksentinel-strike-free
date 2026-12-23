@@ -1100,15 +1100,15 @@ class RootkitDetection:
         results = []
 
         for dev in ["/dev/sda", "/dev/sdb", "/dev/nvme0n1"]:
-            vbr_check = self.run_command(
-                f"dd if={dev} bs=512 count=1 2>/dev/null | file -"
-            )
+            vbr_check = safe_exec.run_capture(
+                [["dd", f"if={dev}", "bs=512", "count=1"], ["file", "-"]]
+            )[0]
             if vbr_check and "ERROR" not in vbr_check:
                 results.append(f"{dev} VBR: {vbr_check}")
 
-            vbr_hash = self.run_command(
-                f"dd if={dev} bs=512 count=1 2>/dev/null | sha256sum"
-            )
+            vbr_hash = safe_exec.run_capture(
+                [["dd", f"if={dev}", "bs=512", "count=1"], ["sha256sum"]]
+            )[0]
             if vbr_hash and "ERROR" not in vbr_hash:
                 results.append(f"{dev} VBR hash: {vbr_hash}")
 

@@ -177,10 +177,11 @@ class HoneypotDetection:
     def detect_honeypot_ssl_cert(self, target, port=443):
         """Check SSL certificate for honeypot indicators."""
         target = safe_exec.validate_arg(target, field="target")
-        output = self.run_command(
-            f"echo | openssl s_client -connect {target}:{port} 2>/dev/null | openssl x509 -noout -text 2>/dev/null",
+        output = safe_exec.run_capture(
+            [["openssl", "s_client", "-connect", f"{target}:{port}"],
+             ["openssl", "x509", "-noout", "-text"]],
             timeout=15,
-        )
+        )[0]
         honeypot_indicators = ["honeypot", "cowrie", "kippo", "fake", "test", "demo"]
         for ind in honeypot_indicators:
             if ind.lower() in output.lower():
@@ -217,10 +218,11 @@ class HoneypotDetection:
     def detect_honeypot_ftp_anon(self, target, port=21):
         """Check for FTP anonymous access - common honeypot trap."""
         target = safe_exec.validate_arg(target, field="target")
-        output = self.run_command(
-            f"echo -e 'USER anonymous\\r\\nPASS anonymous@\\r\\nQUIT\\r' | nc -w 5 {target} {port} 2>&1",
+        output = safe_exec.run_capture(
+            [["printf", "USER anonymous\\r\\nPASS anonymous@\\r\\nQUIT\\r"],
+             ["nc", "-w", "5", f"{target}", f"{port}"]],
             timeout=10,
-        )
+        )[0]
         if "230" in output and ("anonymous" in output.lower() or "logged in" in output.lower()):
             return f"[SUSPICIOUS] FTP anonymous login accepted - possible honeypot:\n{output[:300]}"
         return f"[INFO] FTP anonymous check: {output[:300]}"
@@ -438,9 +440,9 @@ class HoneypotDetection:
     def test_honeypot_detection_depth(self, target, port=22):
         """Deep service interaction to trigger honeypot behavior."""
         target = safe_exec.validate_arg(target, field="target")
-        output = self.run_command(
-            f"echo 'test' | nc -w 3 {target} {port} 2>&1", timeout=8
-        )
+        output = safe_exec.run_capture(
+            [["printf", "test\\n"], ["nc", "-w", "3", f"{target}", f"{port}"]], timeout=8
+        )[0]
         interaction_indicators = [
             "login", "password", "username", "welcome",
             "command", "shell", "session",
@@ -473,7 +475,7 @@ class HoneypotDetection:
             sock.close()
             if "SSH-2.0" in banner:
                 output = self.run_command(
-                    f'ssh {target} "ls /etc/ 2>/dev/null | head -20"', timeout=10
+                    ["ssh", f"{target}", "ls /etc/ 2>/dev/null | head -20"], timeout=10
                 )
                 if output.strip():
                     honeypot_files = ["cowrie", "kippo", "dionaea", "honeyd", "conpot"]
@@ -490,7 +492,8 @@ class HoneypotDetection:
         """Check for memory artifacts of honeypot processes."""
         target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(
-            f"ssh {target} 'ps aux 2>/dev/null | grep -iE \"cowrie|kippo|dionaea|honeyd|conpot|snort|tcpdump\"'",
+            ["ssh", f"{target}",
+             'ps aux 2>/dev/null | grep -iE "cowrie|kippo|dionaea|honeyd|conpot|snort|tcpdump"'],
             timeout=10,
         )
         honeypot_procs = ["cowrie", "kippo", "dionaea", "honeyd", "conpot", "snort", "tcpdump"]
@@ -516,7 +519,8 @@ class HoneypotDetection:
         """Check loaded kernel modules for honeypot-related tools."""
         target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(
-            f"ssh {target} 'lsmod 2>/dev/null | grep -iE \"honeypot|cowrie|kippo|snort|tcpdump|nfq|queue\"'",
+            ["ssh", f"{target}",
+             'lsmod 2>/dev/null | grep -iE "honeypot|cowrie|kippo|snort|tcpdump|nfq|queue"'],
             timeout=10,
         )
         honeypot_modules = ["honeypot", "cowrie", "kippo", "snort", "nfq", "queue"]
@@ -542,7 +546,7 @@ class HoneypotDetection:
     def test_honeypot_hardware_info(self, target):
         """Check hardware info for VM/honeypot indicators."""
         target = safe_exec.validate_arg(target, field="target")
-        output = safe_exec.run_or(["ssh", f"{target}", "cat /proc/cpuinfo | head -20"], timeout=10)
+        output = safe_exec.run_or(["ssh", f"{target}", "cat /proc/cpuinfo 2>/dev/null | head -20"], timeout=10)
         vm_hardware = ["qemu", "kvm", "virtualbox", "vmware", "xen", "hyper-v", "bhyve"]
         found = [h for h in vm_hardware if h.lower() in output.lower()]
         if found:

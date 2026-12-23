@@ -54,6 +54,7 @@ __all__ = [
     "run_lines",
     "sh_text",
     "run_first",
+    "run_seq",
     "sh",
 ]
 
@@ -353,6 +354,26 @@ def run_first(argvs, fallback=None, timeout=None):
     if fallback is not None:
         return fallback
     return f"[could not run: none of {tried} available]"
+
+
+def run_seq(argvs, timeout=None):
+    """Run several argv commands in sequence (shell ``;``) and concatenate output.
+
+    Replaces ``a {t}; b {t}; c {t}`` where each stage is an independent command.
+    A missing tool/timeout for one stage yields an explicit could-not-run line
+    for that stage, not an empty string.
+    """
+    parts = []
+    for argv in argvs:
+        tool = argv[0] if argv else "?"
+        try:
+            cp = run(argv, timeout=timeout)
+            parts.append((cp.stdout or "") + (cp.stderr or ""))
+        except FileNotFoundError:
+            parts.append(f"[could not run: '{tool}' not found]")
+        except subprocess.TimeoutExpired:
+            parts.append(f"[could not run: '{tool}' timed out]")
+    return "\n".join(parts)
 
 
 def sh_text(cmd, timeout=None):

