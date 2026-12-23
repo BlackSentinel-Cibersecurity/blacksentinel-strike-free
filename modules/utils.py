@@ -5,6 +5,7 @@ Shared utility classes for networking, system, files, exploits, reports, and par
 """
 
 import subprocess
+from modules import safe_exec
 import os
 import platform
 import socket
@@ -102,13 +103,7 @@ class SystemUtils:
     def run_command(cmd, timeout=30):
         """Run system command"""
         try:
-            result = subprocess.run(
-                cmd,
-                shell=True,
-                capture_output=True,
-                text=True,
-                timeout=timeout
-            )
+            result = safe_exec.completed_pipe(cmd, timeout=timeout)
             return {
                 "success": result.returncode == 0,
                 "stdout": result.stdout,

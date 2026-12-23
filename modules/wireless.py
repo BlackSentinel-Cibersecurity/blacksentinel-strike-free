@@ -6,6 +6,7 @@
 """
 
 import subprocess
+from modules import safe_exec
 import threading
 import os
 import time
@@ -49,13 +50,7 @@ class WirelessModule:
     def run_command(self, cmd, timeout=30):
         """Execute a shell command and return stdout."""
         try:
-            result = subprocess.run(
-                cmd,
-                shell=True,
-                capture_output=True,
-                text=True,
-                timeout=timeout,
-            )
+            result = safe_exec.completed_pipe(cmd, timeout=timeout)
             return result.stdout
         except subprocess.TimeoutExpired:
             self.log(f"Command timed out: {cmd}", "warning")
@@ -178,8 +173,8 @@ class WirelessModule:
         time.sleep(15)
 
         cap_file = f"{prefix}-01.cap"
-        self.run_command(f"killall airodump-ng 2>/dev/null")
-        self.run_command(f"killall aireplay-ng 2>/dev/null")
+        self.run_command("killall airodump-ng 2>/dev/null")
+        self.run_command("killall aireplay-ng 2>/dev/null")
 
         success = os.path.isfile(cap_file)
         self.results["wpa_handshake"] = {
@@ -544,7 +539,7 @@ class WirelessModule:
         obex_out = self.run_command(obex_cmd, timeout=15)
         results["obex_attempt"] = obex_out
 
-        crack_cmd = f"btscanner -i hci0 -n 2>&1"
+        crack_cmd = "btscanner -i hci0 -n 2>&1"
         bt_out = self.run_command(crack_cmd, timeout=15)
         results["btscanner"] = bt_out
 

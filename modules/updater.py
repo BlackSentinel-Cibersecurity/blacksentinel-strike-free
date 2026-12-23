@@ -39,7 +39,9 @@ def check_for_updates(remote_url: str = None) -> dict:
     if remote_url:
         try:
             import urllib.request
-            resp = urllib.request.urlopen(f"{remote_url}/version.json", timeout=10)
+            if not str(remote_url).lower().startswith(("https://", "http://")):
+                raise ValueError("update URL must use http(s)")
+            resp = urllib.request.urlopen(f"{remote_url}/version.json", timeout=10)  # nosec B310 - scheme restricted to http(s) above
             data = json.loads(resp.read().decode())
             result["latest_version"] = data.get("version", current)
             result["changelog"] = data.get("changelog", "")
@@ -80,7 +82,7 @@ def apply_update(source_dir: str) -> tuple:
         if new_ver_file.exists():
             set_version(new_ver_file.read_text().strip())
         _log(f"Update applied from {source_dir}")
-        return (True, f"Update applied. Restart required.")
+        return (True, "Update applied. Restart required.")
     except Exception as e:
         _log(f"Update failed: {e}")
         return (False, str(e))

@@ -49,13 +49,13 @@ def _generate_token() -> str:
 
 def validate_password_policy(password: str) -> tuple:
     """Validate password against security policy.
-    
+
     Policy:
       - At least 1 uppercase letter
       - At least 1 lowercase letter
       - At least 3 numbers
       - At least 1 special character (!@#$%^&*()_+-=[]{}|;:,.<>?)
-    
+
     Returns (is_valid, list_of_errors)
     """
     errors = []

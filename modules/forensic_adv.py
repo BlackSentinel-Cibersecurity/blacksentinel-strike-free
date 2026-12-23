@@ -3,9 +3,13 @@ Copyright (c) 2024-2025 BlackSentinel Strike - All Rights Reserved
 """
 
 import subprocess
+from modules import safe_exec
 import os
-import time
+import tempfile
 from datetime import datetime
+
+_EVIDENCE_DIR = os.path.join(tempfile.gettempdir(), "blacksentinel_evidence")
+_RECOVERED_DIR = os.path.join(tempfile.gettempdir(), "blacksentinel_recovered")
 
 
 class ForensicAdvanced:
@@ -19,13 +23,7 @@ class ForensicAdvanced:
     def run_command(self, cmd, timeout=30):
         """Execute a shell command and return output."""
         try:
-            result = subprocess.run(
-                cmd,
-                shell=True,
-                capture_output=True,
-                text=True,
-                timeout=timeout
-            )
+            result = safe_exec.completed_pipe(cmd, timeout=timeout)
             return result.stdout + result.stderr
         except subprocess.TimeoutExpired:
             return f"[TIMEOUT] Command timed out after {timeout}s: {cmd}"
@@ -36,7 +34,7 @@ class ForensicAdvanced:
     # DISK FORENSICS (10 Methods)
     # ===========================================================
 
-    def disk_image_acquisition(self, target, output_path="/tmp/evidence"):
+    def disk_image_acquisition(self, target, output_path=_EVIDENCE_DIR):
         """Create a forensic disk image of the target."""
         try:
             cmd = f"dd if={target} of={output_path}/disk_image.dd bs=4M status=progress conv=noerror,sync"
@@ -67,7 +65,7 @@ class ForensicAdvanced:
         except Exception as e:
             return f"Filesystem forensics failed: {str(e)}"
 
-    def disk_file_recovery(self, target, output_dir="/tmp/recovered"):
+    def disk_file_recovery(self, target, output_dir=_RECOVERED_DIR):
         """Attempt file recovery from disk using photorec."""
         try:
             cmd = f"photorec /cmd {target} search /output={output_dir}"
@@ -146,7 +144,8 @@ class ForensicAdvanced:
     def memory_dump_acquisition(self, target):
         """Acquire a memory dump from target system."""
         try:
-            output = self.run_command(f"dumpit /output {target}/memory_dump.raw 2>/dev/null || liME /target {target}/memory_dump.raw")
+            output = self.run_command(
+                f"dumpit /output {target}/memory_dump.raw 2>/dev/null || liME /target {target}/memory_dump.raw")
             result = f"Memory Dump Acquisition\nTarget: {target}\n{output}"
             self.results["memory_dump"] = result
             return result
@@ -270,7 +269,8 @@ class ForensicAdvanced:
     def network_http_forensics(self, target):
         """Analyze HTTP traffic from network capture."""
         try:
-            output = self.run_command(f"tshark -r {target} -Y http -T fields -e http.request.method -e http.request.uri -e http.host 2>/dev/null")
+            output = self.run_command(
+                f"tshark -r {target} -Y http -T fields -e http.request.method -e http.request.uri -e http.host 2>/dev/null")
             result = f"HTTP Forensics\nTarget: {target}\n{output}"
             self.results["network_http"] = result
             return result
@@ -300,7 +300,8 @@ class ForensicAdvanced:
     def network_tls_forensics(self, target):
         """Analyze TLS/SSL handshake traffic."""
         try:
-            output = self.run_command(f"tshark -r {target} -Y tls.handshake -T fields -e tls.handshake.extensions_server_name -e tls.handshake.type 2>/dev/null")
+            output = self.run_command(
+                f"tshark -r {target} -Y tls.handshake -T fields -e tls.handshake.extensions_server_name -e tls.handshake.type 2>/dev/null")
             result = f"TLS Forensics\nTarget: {target}\n{output}"
             self.results["network_tls"] = result
             return result
@@ -310,7 +311,8 @@ class ForensicAdvanced:
     def network_suspicious_ips(self, target):
         """Identify suspicious IP addresses from traffic."""
         try:
-            output = self.run_command(f"tshark -r {target} -T fields -e ip.src -e ip.dst 2>/dev/null | sort | uniq -c | sort -rn | head -20")
+            output = self.run_command(
+                f"tshark -r {target} -T fields -e ip.src -e ip.dst 2>/dev/null | sort | uniq -c | sort -rn | head -20")
             result = f"Suspicious IPs (Top Talkers)\nTarget: {target}\n{output}"
             self.results["network_ips"] = result
             return result
@@ -320,7 +322,8 @@ class ForensicAdvanced:
     def network_ftp_forensics(self, target):
         """Analyze FTP traffic for credentials and commands."""
         try:
-            output = self.run_command(f"tshark -r {target} -Y ftp -T fields -e ftp.request.command -e ftp.request.arg 2>/dev/null")
+            output = self.run_command(
+                f"tshark -r {target} -Y ftp -T fields -e ftp.request.command -e ftp.request.arg 2>/dev/null")
             result = f"FTP Forensics\nTarget: {target}\n{output}"
             self.results["network_ftp"] = result
             return result
@@ -330,7 +333,8 @@ class ForensicAdvanced:
     def network_smtp_forensics(self, target):
         """Analyze SMTP/email traffic."""
         try:
-            output = self.run_command(f"tshark -r {target} -Y smtp -T fields -e smtp.req.parameter -e smtp.command 2>/dev/null")
+            output = self.run_command(
+                f"tshark -r {target} -Y smtp -T fields -e smtp.req.parameter -e smtp.command 2>/dev/null")
             result = f"SMTP Forensics\nTarget: {target}\n{output}"
             self.results["network_smtp"] = result
             return result
@@ -354,7 +358,8 @@ class ForensicAdvanced:
     def mobile_device_info(self, target):
         """Extract device information from mobile device."""
         try:
-            output = self.run_command(f"adb -s {target} shell getprop 2>/dev/null || ideviceinfo -u {target} 2>/dev/null")
+            output = self.run_command(
+                f"adb -s {target} shell getprop 2>/dev/null || ideviceinfo -u {target} 2>/dev/null")
             result = f"Mobile Device Info\nTarget: {target}\n{output}"
             self.results["mobile_info"] = result
             return result
@@ -364,7 +369,8 @@ class ForensicAdvanced:
     def mobile_app_list(self, target):
         """List installed applications on mobile device."""
         try:
-            output = self.run_command(f"adb -s {target} shell pm list packages -f 2>/dev/null || ideviceinstaller -l 2>/dev/null")
+            output = self.run_command(
+                f"adb -s {target} shell pm list packages -f 2>/dev/null || ideviceinstaller -l 2>/dev/null")
             result = f"Installed Applications\nTarget: {target}\n{output}"
             self.results["mobile_apps"] = result
             return result
@@ -394,7 +400,8 @@ class ForensicAdvanced:
     def mobile_contacts(self, target):
         """Extract contacts from mobile device."""
         try:
-            output = self.run_command(f"adb -s {target} shell content query --uri content://contacts/phones 2>/dev/null")
+            output = self.run_command(
+                f"adb -s {target} shell content query --uri content://contacts/phones 2>/dev/null")
             result = f"Contacts Extraction\nTarget: {target}\n{output}"
             self.results["mobile_contacts"] = result
             return result
@@ -404,7 +411,10 @@ class ForensicAdvanced:
     def mobile_browser_forensics(self, target):
         """Extract browser history from mobile device."""
         try:
-            output = self.run_command(f"adb -s {target} shell sqlite3 /data/data/com.android.chrome/databases/History 'SELECT url, title, last_visit_time FROM urls ORDER BY last_visit_time DESC LIMIT 100;' 2>/dev/null")
+            # nosec B608 - the SELECT is a constant string; {target} is the device serial
+            # passed to 'adb -s' (now via shell-free execution), not interpolated into SQL.
+            output = self.run_command(
+                f"adb -s {target} shell sqlite3 /data/data/com.android.chrome/databases/History 'SELECT url, title, last_visit_time FROM urls ORDER BY last_visit_time DESC LIMIT 100;' 2>/dev/null")  # nosec B608
             result = f"Browser History Forensics\nTarget: {target}\n{output}"
             self.results["mobile_browser"] = result
             return result
@@ -421,17 +431,18 @@ class ForensicAdvanced:
         except Exception as e:
             return f"WiFi forensics failed: {str(e)}"
 
-    def mobile_screenshot(self, target, output_path="/tmp/evidence"):
+    def mobile_screenshot(self, target, output_path=_EVIDENCE_DIR):
         """Capture screenshot from mobile device."""
         try:
-            output = self.run_command(f"adb -s {target} shell screencap -p /sdcard/screenshot.png && adb -s {target} pull /sdcard/screenshot.png {output_path}/")
+            output = self.run_command(
+                f"adb -s {target} shell screencap -p /sdcard/screenshot.png && adb -s {target} pull /sdcard/screenshot.png {output_path}/")
             result = f"Screenshot Capture\nTarget: {target}\nOutput: {output_path}/screenshot.png\n{output}"
             self.results["mobile_screenshot"] = result
             return result
         except Exception as e:
             return f"Screenshot capture failed: {str(e)}"
 
-    def mobile_file_extraction(self, target, remote_path="/sdcard/", output_path="/tmp/evidence"):
+    def mobile_file_extraction(self, target, remote_path="/sdcard/", output_path=_EVIDENCE_DIR):
         """Extract files from mobile device storage."""
         try:
             output = self.run_command(f"adb -s {target} pull {remote_path} {output_path}/mobile_files/ 2>/dev/null")
@@ -455,7 +466,7 @@ class ForensicAdvanced:
     # UTILITY METHODS
     # ===========================================================
 
-    def generate_report(self, output_path="/tmp/evidence"):
+    def generate_report(self, output_path=_EVIDENCE_DIR):
         """Generate a consolidated forensic report."""
         try:
             report_path = f"{output_path}/forensic_report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt"
@@ -465,9 +476,9 @@ class ForensicAdvanced:
                 f.write(f"Generated: {datetime.now().isoformat()}\n")
                 f.write("=" * 80 + "\n\n")
                 for key, value in self.results.items():
-                    f.write(f"\n{'='*60}\n")
+                    f.write(f"\n{'=' * 60}\n")
                     f.write(f"SECTION: {key.upper()}\n")
-                    f.write(f"{'='*60}\n")
+                    f.write(f"{'=' * 60}\n")
                     f.write(f"{value}\n")
             return f"Report generated: {report_path}"
         except Exception as e:

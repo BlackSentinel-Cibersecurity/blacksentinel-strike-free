@@ -1,3 +1,8 @@
 [flake8]
 max-line-length = 120
-exclude = .git,__pycache__,tests,venv
+# E501 (line length) is intentionally not enforced. This framework embeds
+# exploit payloads, a vulnerability-description database and long external
+# command templates where hard-wrapping hurts readability more than it helps.
+# Every other pycodestyle/pyflakes rule stays enforced.
+extend-ignore = E501
+exclude = .git,__pycache__,tests,venv,build

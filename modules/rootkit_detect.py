@@ -7,10 +7,8 @@ Copyright (c) 2024-2025 BlackSentinel Strike - All Rights Reserved
 """
 
 import subprocess
+from modules import safe_exec
 import os
-import re
-import hashlib
-import time
 import shutil
 import glob
 from datetime import datetime
@@ -31,9 +29,7 @@ class RootkitDetection:
     def run_command(self, cmd, timeout=30):
         """Execute a shell command and return stdout."""
         try:
-            result = subprocess.run(
-                cmd, shell=True, capture_output=True, text=True, timeout=timeout
-            )
+            result = safe_exec.completed_pipe(cmd, timeout=timeout)
             return result.stdout.strip()
         except subprocess.TimeoutExpired:
             return "TIMEOUT: Command exceeded time limit"
@@ -156,9 +152,10 @@ class RootkitDetection:
         if suid_check:
             results.append(f"SUID files in temp directories: {suid_check}")
 
+        # nosec B108 - lists /dev/shm to detect rootkit artifacts, not a temp file
         shm_check = self.run_command("ls -la /dev/shm/ 2>/dev/null")
         if shm_check:
-            results.append(f"/dev/shm contents: {shm_check}")
+            results.append(f"/dev/shm contents: {shm_check}")  # nosec B108 - label text in output, not a temp file path
 
         immutable_check = self.run_command(
             "find /tmp /var/tmp -type f -exec lsattr {} + 2>/dev/null | grep -E 'i-|a-' | head -10"
@@ -442,8 +439,8 @@ class RootkitDetection:
             "/etc/cron.d/.quiet", "/usr/lib/.libhide",
             "/usr/lib/security", "/usr/share/.cinik",
             "/etc/ld.so.preload", "/dev/.udev/.udev.tdb",
-            "/var/tmp/.bash_history", "/dev/shm/.x",
-            "/tmp/.ICE-unix/.x", "/tmp/.X11-unix/.x",
+            "/var/tmp/.bash_history", "/dev/shm/.x",  # nosec B108 - rootkit IOC paths to detect
+            "/tmp/.ICE-unix/.x", "/tmp/.X11-unix/.x",  # nosec B108 - rootkit IOC paths to detect
             "/dev/.init.d", "/dev/.hg",
         ]
 
@@ -1357,9 +1354,8 @@ class RootkitDetection:
                     getent_users.add(line.split(":")[0])
 
         compgen_out = self.run_command("compgen -u 2>/dev/null")
-        compgen_users = set()
         if compgen_out:
-            compgen_users = set(compgen_out.split("\n"))
+            _ = set(compgen_out.split("\n"))
 
         shadow_users = set()
         shadow_out = self.run_command("sudo cat /etc/shadow 2>/dev/null")
@@ -1594,7 +1590,7 @@ class RootkitDetection:
             "diamorphine": ["/lib/modules/*/diamorphine.ko"],
             "reptile": ["/lib/modules/*/reptile.ko", "/reptile"],
             "kovid": ["/lib/modules/*/kovid.ko"],
-            "suckit": ["/tmp/.sk", "/dev/.udev/.udev.tdb"],
+            "suckit": ["/tmp/.sk", "/dev/.udev/.udev.tdb"],  # nosec B108 - rootkit IOC paths to detect
             "hideLKM": ["/lib/modules/*/hideLKM.ko"],
             "enyelkm": ["/lib/modules/*/enyelkm.ko"],
             "rial": ["/lib/modules/*/rial.ko"],

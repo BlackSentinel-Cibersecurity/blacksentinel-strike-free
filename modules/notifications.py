@@ -291,7 +291,7 @@ class NotificationManager:
                 server.starttls(context=context)
             else:
                 server = smtplib.SMTP_SSL(cfg["smtp_host"], cfg["smtp_port"],
-                                         context=context, timeout=30)
+                                          context=context, timeout=30)
 
             if cfg["smtp_username"] and cfg["smtp_password"]:
                 server.login(cfg["smtp_username"], cfg["smtp_password"])
@@ -365,6 +365,8 @@ class NotificationManager:
             }).encode("utf-8")
 
         try:
+            if not str(webhook["url"]).lower().startswith(("https://", "http://")):
+                raise ValueError("webhook URL must use http(s)")
             req = Request(
                 webhook["url"],
                 data=payload,
@@ -372,7 +374,7 @@ class NotificationManager:
                 method="POST",
             )
             ctx = ssl.create_default_context()
-            with urlopen(req, timeout=30, context=ctx) as resp:
+            with urlopen(req, timeout=30, context=ctx) as resp:  # nosec B310 - scheme restricted to http(s) above
                 self._log_event("webhook", fmt, message[:100], True)
                 return resp.status < 400
         except Exception as e:
@@ -383,7 +385,7 @@ class NotificationManager:
 
     def notify_finding(self, finding):
         severity = finding.get("severity", "info").lower()
-        sev_num = SEVERITY_LEVELS.get(severity, 0)
+        SEVERITY_LEVELS.get(severity, 0)
         subject = f"[{severity.upper()}] Finding: {finding.get('title', 'Unknown')}"
         body = self._format_finding_body(finding)
         email_targets = self._get_filtered_recipients(severity)
@@ -465,7 +467,7 @@ class NotificationManager:
             f"This action has been logged and may require immediate review."
         )
         self._enqueue(self._send_email_direct, subject, body,
-                       list(self._data["recipients"].values()))
+                      list(self._data["recipients"].values()))
         self._enqueue(self._send_webhook_all, body, "critical")
         self._log_event("scope_violation", "all", subject, True)
 

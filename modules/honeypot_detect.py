@@ -7,14 +7,13 @@ Copyright (c) 2024-2025 BlackSentinel Strike - All Rights Reserved
 """
 
 import subprocess
+from modules import safe_exec
 import socket
 import time
 import re
 import os
-import platform
 import struct
 import hashlib
-from datetime import datetime
 
 
 class HoneypotDetection:
@@ -50,9 +49,7 @@ class HoneypotDetection:
     def run_command(self, cmd, timeout=30):
         """Execute a system command and return stdout/stderr."""
         try:
-            result = subprocess.run(
-                cmd, shell=True, capture_output=True, text=True, timeout=timeout
-            )
+            result = safe_exec.completed_pipe(cmd, timeout=timeout)
             return result.stdout + result.stderr
         except subprocess.TimeoutExpired:
             return f"[TIMEOUT] Command timed out after {timeout}s: {cmd}"
@@ -107,7 +104,7 @@ class HoneypotDetection:
     def detect_honeypot_ttl_analysis(self, target):
         """Analyze TTL values - honeypots often use abnormal TTL values."""
         output = self.run_command(f"ping -c 3 {target}", timeout=10)
-        ttl_match = re.search(r"time[=<](\d+\.?\d*)\s*ms", output)
+        _ = re.search(r"time[=<](\d+\.?\d*)\s*ms", output)
         ttl_lines = re.findall(r"ttl=(\d+)", output, re.IGNORECASE)
         if ttl_lines:
             ttl = int(ttl_lines[0])
@@ -144,7 +141,7 @@ class HoneypotDetection:
             if len(syn_ack) >= 14:
                 tcp_header = syn_ack[14:]
                 if len(tcp_header) >= 14:
-                    flags = struct.unpack("!H", tcp_header[12:14])[0]
+                    _ = struct.unpack("!H", tcp_header[12:14])[0]
                     window = struct.unpack("!H", tcp_header[6:8])[0]
                     if window == 0:
                         return "[SUSPICIOUS] TCP window size is 0 - possible honeypot"
@@ -157,7 +154,7 @@ class HoneypotDetection:
 
     def detect_honeypot_honeyd(self, target):
         """Detect honeyd-based honeypots by checking for virtual host behavior."""
-        output = self.run_command(f"ping -c 1 -W 2 {target}", timeout=5)
+        _ = self.run_command(f"ping -c 1 -W 2 {target}", timeout=5)
         arp_output = self.run_command(f"arp -n {target}", timeout=5)
         if "no entry" in arp_output.lower() or "incomplete" in arp_output.lower():
             return "[SUSPICIOUS] ARP entry incomplete - possible virtual honeyd host"
@@ -286,7 +283,7 @@ class HoneypotDetection:
             f"nmap -O --osscan-guess {target} 2>/dev/null", timeout=60
         )
         if "OS details" in output:
-            os_line = [l for l in output.split("\n") if "OS details" in l or "Running:" in l]
+            os_line = [ln for ln in output.split("\n") if "OS details" in ln or "Running:" in ln]
             if os_line:
                 return f"[INFO] OS fingerprint: {os_line[0].strip()}"
         if "No OS" in output or "Unable" in output:
@@ -327,7 +324,8 @@ class HoneypotDetection:
         banner_hashes = {}
         for port, banner in banners.items():
             if banner:
-                h = hashlib.md5(banner.encode()).hexdigest()[:8]
+                # usedforsecurity=False: banner fingerprint for grouping, not security
+                h = hashlib.md5(banner.encode(), usedforsecurity=False).hexdigest()[:8]
                 if h not in banner_hashes:
                     banner_hashes[h] = []
                 banner_hashes[h].append(port)
@@ -377,7 +375,9 @@ class HoneypotDetection:
         variance = sum((t - avg) ** 2 for t in times) / len(times)
         std_dev = variance ** 0.5
         if std_dev < 0.01 and avg < 1.0:
-            return f"[SUSPICIOUS] Unnaturally consistent latency (avg={avg:.3f}ms, std={std_dev:.3f}ms) - possible local honeypot"
+            return f"[SUSPICIOUS] Unnaturally consistent latency (avg={
+                avg:.3f}ms, std={
+                std_dev:.3f}ms) - possible local honeypot"
         return f"[INFO] Latency: avg={avg:.3f}ms, std={std_dev:.3f}ms"
 
     # ═════════════════════════════════════════════
@@ -533,14 +533,14 @@ class HoneypotDetection:
                 sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
                 sock.settimeout(5)
                 sock.connect((target, int(port)))
-                data = sock.recv(1024)
+                sock.recv(1024)
                 sock.close()
                 elapsed = time.time() - start
-                results.append(f"Connection {i+1}: {elapsed:.3f}s")
+                results.append(f"Connection {i + 1}: {elapsed:.3f}s")
             except Exception as e:
-                results.append(f"Connection {i+1}: FAILED ({e})")
+                results.append(f"Connection {i + 1}: FAILED ({e})")
             time.sleep(delay)
-        return f"[INFO] Speed control evasion test:\n" + "\n".join(results)
+        return "[INFO] Speed control evasion test:\n" + "\n".join(results)
 
     def evade_honeypot_random_source(self, target, port=22):
         """Use randomized source ports to evade honeypot correlation."""
@@ -551,7 +551,7 @@ class HoneypotDetection:
                 f"nc -s 0.0.0.0 -p {src_port} -w 2 {target} {port} 2>&1", timeout=5
             )
             results.append(f"Source port {src_port}: {output[:100]}")
-        return f"[INFO] Random source port test:\n" + "\n".join(results)
+        return "[INFO] Random source port test:\n" + "\n".join(results)
 
     def evade_honeypot_fragmentation(self, target, port=22):
         """Use packet fragmentation to evade signature-based honeypot detection."""
@@ -600,9 +600,9 @@ class HoneypotDetection:
                 sock.settimeout(1)
                 sock.connect((target, int(port)))
                 sock.close()
-                results.append(f"{i+1}: OK")
-            except Exception as e:
-                results.append(f"{i+1}: FAIL")
+                results.append(f"{i + 1}: OK")
+            except Exception:
+                results.append(f"{i + 1}: FAIL")
         elapsed = time.time() - start
         return f"[INFO] Timing evasion ({elapsed:.3f}s total):\n" + "\n".join(results[:10])
 

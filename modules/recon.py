@@ -6,6 +6,7 @@
 """
 
 import subprocess
+from modules import safe_exec
 import json
 import re
 import shutil
@@ -51,9 +52,7 @@ class ReconModule:
     def _run_cmd(self, cmd, timeout=60):
         """Run a shell command safely, return (stdout, stderr, returncode)."""
         try:
-            result = subprocess.run(
-                cmd, shell=True, capture_output=True, text=True, timeout=timeout
-            )
+            result = safe_exec.completed(cmd, timeout=timeout)
             return result.stdout, result.stderr, result.returncode
         except subprocess.TimeoutExpired:
             self.log(f"Command timed out after {timeout}s: {cmd[:80]}", "warning")
@@ -297,7 +296,12 @@ class ReconModule:
         """Detect WAF/IDS presence using wafw00f and fingerprinting."""
         self.log(f"Checking for WAF/IDS on {target}", "info")
 
-        result = {"target": target, "waf_detected": False, "waf_names": [], "details": "", "timestamp": datetime.now().isoformat()}
+        result = {
+            "target": target,
+            "waf_detected": False,
+            "waf_names": [],
+            "details": "",
+            "timestamp": datetime.now().isoformat()}
 
         # wafw00f
         if shutil.which("wafw00f"):
@@ -338,7 +342,12 @@ class ReconModule:
         tool = shutil.which("traceroute") or shutil.which("tracert")
         if not tool:
             self.log("Neither traceroute nor tracert found", "error")
-            return {"target": target, "hops": [], "raw": "", "error": "tool not found", "timestamp": datetime.now().isoformat()}
+            return {
+                "target": target,
+                "hops": [],
+                "raw": "",
+                "error": "tool not found",
+                "timestamp": datetime.now().isoformat()}
 
         # Windows uses tracert, uses -d for no DNS
         is_tracert = "tracert" in tool.lower()
@@ -376,7 +385,7 @@ class ReconModule:
         # Discover nameservers first
         cmd = f"dig {domain} NS +short"
         stdout, _, _ = self._run_cmd(cmd, timeout=10)
-        ns_servers = [l.strip().rstrip(".") for l in stdout.splitlines() if l.strip()]
+        ns_servers = [ln.strip().rstrip(".") for ln in stdout.splitlines() if ln.strip()]
 
         results = {"domain": domain, "ns_servers": ns_servers, "transfers": [], "timestamp": datetime.now().isoformat()}
 
@@ -387,7 +396,7 @@ class ReconModule:
 
             # Success indicators
             if "XFR size:" in stdout or "SOA" in stdout:
-                records = [l.strip() for l in stdout.splitlines() if l.strip() and not l.startswith(";")]
+                records = [ln.strip() for ln in stdout.splitlines() if ln.strip() and not ln.startswith(";")]
                 results["transfers"].append({
                     "ns": ns,
                     "success": True,
@@ -422,7 +431,11 @@ class ReconModule:
                 words = [line.strip() for line in f if line.strip()]
         except FileNotFoundError:
             self.log(f"Wordlist not found: {wordlist}", "error")
-            return {"domain": domain, "found": [], "error": "wordlist not found", "timestamp": datetime.now().isoformat()}
+            return {
+                "domain": domain,
+                "found": [],
+                "error": "wordlist not found",
+                "timestamp": datetime.now().isoformat()}
 
         total = len(words)
         _require_tool("dig")
@@ -432,7 +445,7 @@ class ReconModule:
                 cmd = f"dig {sub}.{domain} +short +timeout=2"
                 stdout, _, _ = self._run_cmd(cmd, timeout=5)
                 if stdout.strip():
-                    ips = [l.strip() for l in stdout.strip().splitlines() if l.strip()]
+                    ips = [ln.strip() for ln in stdout.strip().splitlines() if ln.strip()]
                     return {"subdomain": f"{sub}.{domain}", "ips": ips}
             except Exception:
                 pass
@@ -442,7 +455,7 @@ class ReconModule:
             result = _check(word)
             if result:
                 found.append(result)
-                self.log(f"[{i+1}/{total}] Found: {result['subdomain']}", "success")
+                self.log(f"[{i + 1}/{total}] Found: {result['subdomain']}", "success")
 
         output = {
             "domain": domain,
@@ -568,7 +581,8 @@ class ReconModule:
                     "raw": data,
                 }
             except json.JSONDecodeError:
-                result = {"target": target, "source": "shodan_api", "error": stdout[:500], "timestamp": datetime.now().isoformat()}
+                result = {"target": target, "source": "shodan_api",
+                          "error": stdout[:500], "timestamp": datetime.now().isoformat()}
         else:
             # Fallback: use internetdb (free, no key)
             cmd = f'curl -s "https://internetdb.shodan.io/{target}"'
@@ -587,7 +601,11 @@ class ReconModule:
                 }
                 self.log("Note: Using free InternetDB (no API key). Set SHODAN_API_KEY for full results.", "info")
             except json.JSONDecodeError:
-                result = {"target": target, "source": "internetdb", "error": "failed to parse", "timestamp": datetime.now().isoformat()}
+                result = {
+                    "target": target,
+                    "source": "internetdb",
+                    "error": "failed to parse",
+                    "timestamp": datetime.now().isoformat()}
 
         self.results["shodan"] = result
         self.log(f"Shodan lookup done: {result.get('source', 'unknown')}", "success")
@@ -663,7 +681,7 @@ class ReconModule:
         for rtype in ("A", "MX", "NS", "TXT", "SOA", "AAAA", "CNAME"):
             try:
                 cmd = f"dig {domain} {rtype} +short"
-                result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=10)
+                result = safe_exec.completed(cmd, timeout=10)
                 results["records"][rtype] = result.stdout.strip().split('\n') if result.stdout else []
             except Exception:
                 results["records"][rtype] = []
@@ -678,7 +696,7 @@ class ReconModule:
         for sub in subdomains:
             try:
                 cmd = f"dig {sub}.{domain} A +short"
-                result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=5)
+                result = safe_exec.completed(cmd, timeout=5)
                 if result.stdout.strip():
                     results["subdomains"].append({
                         "subdomain": f"{sub}.{domain}",
@@ -698,7 +716,7 @@ class ReconModule:
 
         try:
             cmd = f"whois {domain}"
-            result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=30)
+            result = safe_exec.completed(cmd, timeout=30)
 
             whois_data = {
                 "domain": domain,
@@ -739,8 +757,8 @@ class ReconModule:
         emails = set()
 
         try:
-            cmd = f'curl -s "https://www.google.com/search?q=%40{domain}" | grep -oE "[a-zA-Z0-9._%+-]+@{domain}"'
-            result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=30)
+            cmd = f'curl -s "https://www.google.com/search?q=%40{safe_exec.validate_target(domain, field="domain")}" | grep -oE "[a-zA-Z0-9._%+-]+@{domain}"'
+            result = safe_exec.completed_pipe(cmd, timeout=30)
             if result.stdout:
                 emails.update(result.stdout.strip().split('\n'))
         except Exception:
@@ -748,7 +766,7 @@ class ReconModule:
 
         try:
             cmd = f"theHarvester -d {domain} -b google -l 100"
-            result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=60)
+            result = safe_exec.completed(cmd, timeout=60)
             for line in result.stdout.split('\n'):
                 if '@' in line and domain in line:
                     emails.add(line.strip())
@@ -766,7 +784,7 @@ class ReconModule:
 
         try:
             cmd = f"curl -sI {url}"
-            result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=10)
+            result = safe_exec.completed(cmd, timeout=10)
             headers = result.stdout.lower()
             for line in headers.split('\n'):
                 if line.lower().startswith('server:'):
@@ -778,7 +796,7 @@ class ReconModule:
 
         try:
             cmd = f"whatweb {url} --color=never"
-            result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=30)
+            result = safe_exec.completed(cmd, timeout=30)
             output = result.stdout.lower()
             for cms in ('wordpress', 'drupal', 'joomla'):
                 if cms in output:
@@ -800,7 +818,7 @@ class ReconModule:
 
         try:
             cmd = f"gobuster dns -d {domain} -w {wordlist} -t 50 --quiet"
-            result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=300)
+            result = safe_exec.completed(cmd, timeout=300)
             for line in result.stdout.split('\n'):
                 if 'Found:' in line:
                     subdomain = line.split('Found:')[1].strip()

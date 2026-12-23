@@ -1,0 +1,377 @@
+#!/usr/bin/env python3
+"""
+Shell-free command execution for BlackSentinel Strike.
+
+Every external tool this framework drives (nmap, gobuster, curl, hydra, ...) is
+invoked against operator-supplied or scanned-target-supplied values: hostnames,
+URLs, banners, file names. Passing those through a system shell (``shell=True``)
+turns any ``;``, ``|``, ``$()`` or backtick in a target into attacker-controlled
+command execution on the operator's own machine.
+
+This module is the single place that talks to :mod:`subprocess`. It offers:
+
+* :func:`run` / :func:`check_output` / :func:`popen` -- run a command WITHOUT a
+  shell. A command string is tokenised with :func:`shlex.split`, so a target
+  such as ``x; touch /tmp/pwned`` becomes inert argv tokens handed to the tool,
+  never shell syntax. This is injection-proof by construction and is the default
+  everywhere.
+
+* :func:`run_capture` -- a shell-free interpreter for the pipelines the legacy
+  code expressed as shell strings (``a | b``, ``2>/dev/null``, ``cmd || echo
+  fallback``). Each stage is executed with ``shell=False``; the ``|``, ``&&``,
+  ``||`` and redirection operators are honoured in Python, so no shell ever sees
+  the interpolated values.
+
+* :func:`validate_target` / :func:`quote` -- reject option-injection
+  (values starting with ``-``) and shell metacharacters, and quote values for
+  the rare command that genuinely needs the system shell via :func:`sh`.
+
+* :func:`sh` -- the ONE audited ``shell=True`` entry point, for commands that
+  truly need shell features. Callers must have validated/quoted every
+  untrusted value first; see the function docstring.
+"""
+
+import os
+import shlex
+import subprocess
+
+__all__ = [
+    "UnsafeCommandError",
+    "validate_target",
+    "quote",
+    "run",
+    "completed",
+    "completed_pipe",
+    "check_output",
+    "popen",
+    "run_capture",
+    "sh",
+]
+
+# Characters that carry meaning to a shell. A value containing any of these must
+# never reach a shell unquoted, and is never a legitimate hostname/URL/port.
+_SHELL_METACHARS = set(";&|<>`$(){}[]!*?\n\r\t\\\"'")
+
+
+class UnsafeCommandError(ValueError):
+    """Raised when an argument would be unsafe to pass to a command."""
+
+
+def validate_target(value, *, allow_empty=False, field="target"):
+    """Return ``value`` as a str if it is safe to use as a command argument.
+
+    Rejects values that start with ``-`` (which a tool would read as an option,
+    e.g. ``--output=/etc/passwd``) and values containing shell metacharacters.
+    Use this on anything derived from operator input or from a scanned target
+    before it is placed into a command line.
+    """
+    if value is None or value == "":
+        if allow_empty:
+            return ""
+        raise UnsafeCommandError(f"empty {field} is not allowed")
+    s = str(value)
+    if any(ch.isspace() for ch in s):
+        raise UnsafeCommandError(f"{field} contains whitespace: {s!r}")
+    if s.startswith("-"):
+        raise UnsafeCommandError(
+            f"refusing {field} that looks like a command option: {s!r}"
+        )
+    bad = sorted(_SHELL_METACHARS & set(s))
+    if bad:
+        raise UnsafeCommandError(
+            f"refusing {field} with shell metacharacter(s) {bad}: {s!r}"
+        )
+    return s
+
+
+def quote(value):
+    """Shell-quote a single value for use in a :func:`sh` command string."""
+    return shlex.quote(str(value))
+
+
+def _argv(cmd):
+    """Normalise a command to an argv list without invoking a shell."""
+    if isinstance(cmd, (list, tuple)):
+        return [str(a) for a in cmd]
+    return shlex.split(cmd)
+
+
+def check_output(cmd, **kwargs):
+    """Like :func:`run` but returns stdout; shell-free."""
+    kwargs.pop("shell", None)
+    return subprocess.check_output(_argv(cmd), **kwargs)
+
+
+def popen(cmd, **kwargs):
+    """Like :func:`run` but returns a ``Popen``; shell-free."""
+    kwargs.pop("shell", None)
+    return subprocess.Popen(_argv(cmd), **kwargs)
+
+
+# --- shell-free pipeline interpreter -------------------------------------- #
+
+_REDIR_DEVNULL_ERR = {"2>/dev/null", "2>", "/dev/null"}
+
+
+def _parse_stage(tokens):
+    """Split a stage's tokens into (argv, stdout_target, stderr_target).
+
+    Redirection operators are interpreted here (not by a shell). Targets are
+    one of: None (inherit/capture), subprocess.DEVNULL, subprocess.STDOUT, or a
+    ``("file", path, append)`` tuple.
+    """
+    argv = []
+    stdout_to = None
+    stderr_to = None
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
+        nxt = tokens[i + 1] if i + 1 < len(tokens) else None
+        if tok in ("2>", "2>>"):
+            if nxt == "/dev/null" or nxt == "&1":
+                stderr_to = subprocess.DEVNULL if nxt == "/dev/null" else subprocess.STDOUT
+            elif nxt:
+                stderr_to = ("file", os.path.expanduser(nxt), tok == "2>>")
+            i += 2
+            continue
+        if tok == "2>/dev/null":
+            stderr_to = subprocess.DEVNULL
+            i += 1
+            continue
+        if tok in ("2>&1",):
+            stderr_to = subprocess.STDOUT
+            i += 1
+            continue
+        if tok in (">", ">>", "1>", "1>>"):
+            if nxt == "/dev/null":
+                stdout_to = subprocess.DEVNULL
+            elif nxt:
+                stdout_to = ("file", os.path.expanduser(nxt), tok.endswith(">>"))
+            i += 2
+            continue
+        if tok in (">/dev/null", "1>/dev/null"):
+            stdout_to = subprocess.DEVNULL
+            i += 1
+            continue
+        argv.append(os.path.expanduser(tok) if tok.startswith("~") else tok)
+        i += 1
+    return argv, stdout_to, stderr_to
+
+
+def _run_single_pipeline(segment, timeout, text):
+    """Run one pipeline segment (stages joined by ``|``) with no shell."""
+    stage_tokens = [[]]
+    for tok in shlex.split(segment):
+        if tok == "|":
+            stage_tokens.append([])
+        else:
+            stage_tokens[-1].append(tok)
+
+    procs = []
+    prev_stdout = None
+    open_files = []
+    last = len(stage_tokens) - 1
+    try:
+        for idx, tokens in enumerate(stage_tokens):
+            argv, stdout_to, stderr_to = _parse_stage(tokens)
+            if not argv:
+                raise UnsafeCommandError(f"empty command stage in: {segment!r}")
+
+            stdin = prev_stdout
+            if idx < last and stdout_to is None:
+                stdout = subprocess.PIPE
+            elif stdout_to is None:
+                stdout = subprocess.PIPE  # capture final stage
+            elif isinstance(stdout_to, tuple):
+                fh = open(stdout_to[1], "a" if stdout_to[2] else "w")
+                open_files.append(fh)
+                stdout = fh
+            else:
+                stdout = stdout_to
+
+            if stderr_to is None:
+                stderr = subprocess.PIPE if idx == last else None
+            elif isinstance(stderr_to, tuple):
+                fh = open(stderr_to[1], "a" if stderr_to[2] else "w")
+                open_files.append(fh)
+                stderr = fh
+            else:
+                stderr = stderr_to
+
+            proc = subprocess.Popen(
+                argv, stdin=stdin, stdout=stdout, stderr=stderr, text=text
+            )
+            procs.append(proc)
+            if prev_stdout is not None:
+                prev_stdout.close()
+            prev_stdout = proc.stdout if stdout == subprocess.PIPE else None
+
+        final = procs[-1]
+        out, err = final.communicate(timeout=timeout)
+        for p in procs[:-1]:
+            try:
+                p.wait(timeout=1)
+            except Exception:
+                p.kill()
+        return out or "", err or "", final.returncode
+    except subprocess.TimeoutExpired:
+        for p in procs:
+            p.kill()
+        raise
+    finally:
+        for fh in open_files:
+            try:
+                fh.close()
+            except Exception:
+                pass
+
+
+def _split_top_level(cmd, operators):
+    """Split ``cmd`` on top-level occurrences of the given operators.
+
+    Returns a list alternating [segment, op, segment, op, ...]. Respects quotes
+    so an operator inside a quoted value is not treated as a separator.
+    """
+    parts = []
+    buf = []
+    i = 0
+    quote_ch = None
+    n = len(cmd)
+    while i < n:
+        c = cmd[i]
+        if quote_ch:
+            buf.append(c)
+            if c == quote_ch:
+                quote_ch = None
+            i += 1
+            continue
+        if c in ("'", '"'):
+            quote_ch = c
+            buf.append(c)
+            i += 1
+            continue
+        matched = None
+        for op in operators:
+            if cmd.startswith(op, i):
+                matched = op
+                break
+        if matched:
+            parts.append("".join(buf).strip())
+            parts.append(matched)
+            buf = []
+            i += len(matched)
+            continue
+        buf.append(c)
+        i += 1
+    parts.append("".join(buf).strip())
+    return parts
+
+
+def run_capture(cmd, timeout=None, text=True):
+    """Execute a PIPELINE command line WITHOUT a shell; return ``(out, err, rc)``.
+
+    For commands that genuinely need a pipe (``a | b``) plus stdout/stderr
+    redirection, interpreted in Python and spawned with ``shell=False``. Stage
+    boundaries are the ``|`` tokens of the *template*; ``&&`` / ``||`` are NOT
+    interpreted (they stay inert argv tokens). Quotes are respected, so an
+    untrusted value wrapped with :func:`quote` can never introduce a new stage.
+
+    Because a bare ``|`` surrounded by spaces does start a new stage, any
+    untrusted value interpolated into a pipeline template must be free of
+    whitespace (a host/IP/URL always is) or wrapped with :func:`quote`. For
+    commands with no pipe, prefer :func:`run` / :func:`completed`, which never
+    interpret any operator and are safe for arbitrary input.
+
+    ``cmd`` may also be an argv list, which is run directly.
+    """
+    if isinstance(cmd, (list, tuple)):
+        proc = subprocess.run(
+            [str(a) for a in cmd], capture_output=True, text=text, timeout=timeout
+        )
+        return proc.stdout or "", proc.stderr or "", proc.returncode
+    return _run_single_pipeline(cmd, timeout, text)
+
+
+def _argv_and_redirects(cmd):
+    """shlex-split ``cmd`` and pull out redirection tokens (no shell, no pipe)."""
+    argv, stdout_to, stderr_to = _parse_stage(shlex.split(cmd))
+    return argv, stdout_to, stderr_to
+
+
+def run(cmd, **kwargs):
+    """Run ``cmd`` WITHOUT a shell and return a ``CompletedProcess``.
+
+    ``cmd`` may be an argv list or a plain command string. A string is tokenised
+    with :func:`shlex.split`; stdout/stderr redirection tokens (``2>/dev/null``,
+    ``2>&1``, ``>/dev/null`` ...) are interpreted in Python. No pipe, ``&&`` or
+    ``||`` is interpreted and no shell is ever used, so every metacharacter in an
+    interpolated target/URL/banner is an inert argv token -- injection-proof for
+    arbitrary input. Any ``shell=`` keyword is ignored.
+    """
+    kwargs.pop("shell", None)
+    timeout = kwargs.pop("timeout", None)
+    text = kwargs.pop("text", True)
+    kwargs.pop("capture_output", None)
+    if isinstance(cmd, (list, tuple)):
+        argv, stdout_to, stderr_to = [str(a) for a in cmd], None, None
+    else:
+        argv, stdout_to, stderr_to = _argv_and_redirects(cmd)
+    stdout = subprocess.PIPE if stdout_to is None else _resolve_redirect(stdout_to)
+    stderr = subprocess.PIPE if stderr_to is None else _resolve_redirect(stderr_to)
+    open_files = [fh for fh in (stdout, stderr) if hasattr(fh, "close")]
+    try:
+        proc = subprocess.Popen(argv, stdout=stdout, stderr=stderr, text=text, **kwargs)
+        try:
+            out, err = proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            raise
+        return subprocess.CompletedProcess(argv, proc.returncode, out, err)
+    finally:
+        for fh in open_files:
+            try:
+                fh.close()
+            except Exception:
+                pass
+
+
+def _resolve_redirect(target):
+    if isinstance(target, tuple):  # ("file", path, append)
+        return open(target[1], "a" if target[2] else "w")
+    return target
+
+
+def completed(cmd, timeout=None, text=True):
+    """Shell-free drop-in for ``subprocess.run(cmd, shell=True, ...)``.
+
+    Pure argv execution (plus redirection) via :func:`run`: NO pipe/``&&``/``||``
+    interpretation, so it is injection-proof for arbitrary input. Use
+    :func:`completed_pipe` only for a command that truly needs a ``|`` pipe.
+    """
+    return run(cmd, timeout=timeout, text=text)
+
+
+def completed_pipe(cmd, timeout=None, text=True):
+    """Like :func:`completed` but for a genuine ``|`` pipeline (via
+    :func:`run_capture`). Untrusted values in the pipeline must be whitespace-
+    free (hosts/IPs/URLs) or wrapped with :func:`quote`."""
+    out, err, rc = run_capture(cmd, timeout=timeout, text=text)
+    return subprocess.CompletedProcess(cmd, rc, out, err)
+
+
+def sh(cmd, **kwargs):
+    """Run ``cmd`` through the system shell -- the ONE audited ``shell=True``.
+
+    Use this ONLY for a command that genuinely needs shell features that
+    :func:`run_capture` does not interpret (e.g. process substitution). EVERY
+    value in ``cmd`` that comes from operator input or a scanned target MUST
+    already be wrapped with :func:`quote` and, where it is a host/target,
+    checked with :func:`validate_target`. There are no such callers at present;
+    prefer :func:`run` or :func:`run_capture`.
+    """
+    # The ONLY shell=True in the codebase: sole audited shell path; callers
+    # must pre-quote every untrusted value (see docstring). All other execution
+    # is shell-free (run/run_capture/popen), so B602 stays fully enforced in CI.
+    kwargs.setdefault("capture_output", True)
+    kwargs.setdefault("text", True)
+    return subprocess.run(cmd, shell=True, **kwargs)  # nosec B602

@@ -6,6 +6,7 @@ import time
 import random
 import shutil
 import subprocess
+from modules import safe_exec
 import threading
 import socket
 import platform
@@ -29,15 +30,15 @@ def get_current_mac(interface: str = None) -> str:
         interface = _default_interface()
     try:
         if _IS_MACOS:
-            out = subprocess.check_output(
-                f"ifconfig {interface} | grep ether | awk '{{print $2}}'",
-                shell=True, text=True, stderr=subprocess.DEVNULL
-            ).strip()
+            out = safe_exec.run_capture(
+                f"ifconfig {safe_exec.validate_target(interface, field='interface')} "
+                "| grep ether | awk '{print $2}'"
+            )[0].strip()
         else:
-            out = subprocess.check_output(
-                f"cat /sys/class/net/{interface}/address",
-                shell=True, text=True, stderr=subprocess.DEVNULL
-            ).strip()
+            out = safe_exec.run_capture(
+                ["cat",
+                 f"/sys/class/net/{safe_exec.validate_target(interface, field='interface')}/address"]
+            )[0].strip()
         return out if out else "N/A"
     except Exception:
         return "N/A"
@@ -46,9 +47,7 @@ def get_current_mac(interface: str = None) -> str:
 def get_interfaces() -> list:
     try:
         if _IS_MACOS:
-            out = subprocess.check_output(
-                "ifconfig -l", shell=True, text=True, stderr=subprocess.DEVNULL
-            ).strip().split()
+            out = safe_exec.run_capture(["ifconfig", "-l"])[0].strip().split()
             return [i for i in out if not i.startswith("lo")]
         else:
             return [i for i in os.listdir("/sys/class/net") if i != "lo"]
@@ -71,15 +70,13 @@ def get_network_info() -> dict:
         }
     try:
         if _IS_MACOS:
-            info["gateway"] = subprocess.check_output(
-                "route -n get default 2>/dev/null | grep gateway | awk '{print $2}'",
-                shell=True, text=True, stderr=subprocess.DEVNULL
-            ).strip()
+            info["gateway"] = safe_exec.run_capture(
+                "route -n get default 2>/dev/null | grep gateway | awk '{print $2}'"
+            )[0].strip()
         else:
-            info["gateway"] = subprocess.check_output(
-                "ip route show default | awk '/default/ {print $3}'",
-                shell=True, text=True, stderr=subprocess.DEVNULL
-            ).strip()
+            info["gateway"] = safe_exec.run_capture(
+                "ip route show default | awk '/default/ {print $3}'"
+            )[0].strip()
     except Exception:
         info["gateway"] = "N/A"
     try:
@@ -95,10 +92,10 @@ def get_network_info() -> dict:
 def _is_interface_up(interface: str) -> bool:
     try:
         if _IS_MACOS:
-            out = subprocess.check_output(
-                f"ifconfig {interface} | grep status",
-                shell=True, text=True, stderr=subprocess.DEVNULL
-            ).strip()
+            out = safe_exec.run_capture(
+                f"ifconfig {safe_exec.validate_target(interface, field='interface')} "
+                "| grep status"
+            )[0].strip()
             return "active" in out.lower()
         else:
             with open(f"/sys/class/net/{interface}/operstate") as f:
@@ -268,11 +265,10 @@ class IPJumper:
 
 def run_nmap_discovery(target: str, scan_type: str = "-sn") -> str:
     try:
-        out = subprocess.check_output(
-            f"nmap {scan_type} {target} 2>&1",
-            shell=True, text=True, timeout=120, stderr=subprocess.STDOUT
+        out = safe_exec.run_capture(
+            ["nmap", scan_type, safe_exec.validate_target(target)], timeout=120
         )
-        return out
+        return out[0] + out[1]
     except subprocess.TimeoutExpired:
         return "[!] Scan timed out after 120s"
     except Exception as e:

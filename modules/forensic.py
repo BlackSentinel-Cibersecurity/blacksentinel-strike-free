@@ -5,7 +5,7 @@
 ═══════════════════════════════════════════════════════════════
 """
 
-import subprocess
+from modules import safe_exec
 import os
 import hashlib
 import shutil
@@ -33,9 +33,7 @@ class ForensicModule:
     def _run_cmd(self, cmd, timeout=30):
         """Execute a command and return stdout, or None on failure"""
         try:
-            result = subprocess.run(
-                cmd, shell=True, capture_output=True, text=True, timeout=timeout
-            )
+            result = safe_exec.completed_pipe(cmd, timeout=timeout)
             return result.stdout
         except Exception:
             return None
@@ -452,23 +450,24 @@ class ForensicModule:
         self.log(f"Memory dump (pid={target})", "info")
 
         result = {"pid": pid, "dump_file": None, "size": 0}
+        base = tempfile.gettempdir()
 
         if self._require_tool("gcore"):
-            cmd = f"gcore -o /tmp/memdump_{target} {target}"
+            cmd = f"gcore -o {base}/memdump_{target} {target}"
             self._run_cmd(cmd, timeout=120)
-            dump_path = f"/tmp/memdump_{target}.{target}"
+            dump_path = f"{base}/memdump_{target}.{target}"
             if os.path.exists(dump_path):
                 result["dump_file"] = dump_path
                 result["size"] = os.path.getsize(dump_path)
         elif self._require_tool("lldb"):
-            dump_path = f"/tmp/memdump_{target}.dmp"
+            dump_path = f"{base}/memdump_{target}.dmp"
             cmd = f"lldb -p {target} --batch -o 'memory read --force --binary-file {dump_path} 0 0x1000'"
             self._run_cmd(cmd, timeout=120)
             if os.path.exists(dump_path):
                 result["dump_file"] = dump_path
                 result["size"] = os.path.getsize(dump_path)
         elif self._require_tool("dd") and os.path.exists(f"/proc/{target}/mem"):
-            dump_path = f"/tmp/memdump_{target}.dmp"
+            dump_path = f"{base}/memdump_{target}.dmp"
             cmd = f"dd if=/proc/{target}/mem of={dump_path} bs=1M count=64 2>/dev/null"
             self._run_cmd(cmd, timeout=120)
             if os.path.exists(dump_path):
@@ -572,7 +571,7 @@ class ForensicModule:
                 f"find {path} -type f -printf '%T+ %p\\n' 2>/dev/null | sort | head -500"
             )
             if out:
-                lines = [l for l in out.split("\n") if l]
+                lines = [ln for ln in out.split("\n") if ln]
                 timeline["events"].extend(lines)
                 if lines:
                     timeline["oldest"] = lines[0].split(" ")[0]
@@ -881,7 +880,8 @@ class ForensicModule:
             return None
         try:
             if hash_type == "md5":
-                h = hashlib.md5()
+                # usedforsecurity=False: file-identification digest, not a security control
+                h = hashlib.md5(usedforsecurity=False)
             elif hash_type == "sha256":
                 h = hashlib.sha256()
             else:

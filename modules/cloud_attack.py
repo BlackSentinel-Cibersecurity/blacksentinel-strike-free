@@ -7,12 +7,9 @@ Copyright (c) 2024-2025 BlackSentinel Strike - All Rights Reserved
 """
 
 import subprocess
+from modules import safe_exec
 import json
-import re
-import os
-import tempfile
 import threading
-from datetime import datetime
 
 
 class CloudAttack:
@@ -30,13 +27,7 @@ class CloudAttack:
 
     def run_command(self, cmd, timeout=30):
         try:
-            result = subprocess.run(
-                cmd,
-                shell=True,
-                capture_output=True,
-                text=True,
-                timeout=timeout,
-            )
+            result = safe_exec.completed_pipe(cmd, timeout=timeout)
             return result.stdout + result.stderr
         except subprocess.TimeoutExpired:
             self.log(f"Command timed out after {timeout}s", "warning")
@@ -970,7 +961,7 @@ class CloudAttack:
             output = self.run_command("gsutil ls -p {} -L".format(target), timeout=60)
             if output:
                 lines = output.strip().split("\n")
-                buckets = [l for l in lines if l.startswith("gs://")]
+                buckets = [ln for ln in lines if ln.startswith("gs://")]
                 result_lines = []
                 for b in buckets:
                     result_lines.append(f"Bucket: {b}")
@@ -1103,7 +1094,7 @@ class CloudAttack:
         self.log(f"[GCP] Enumerating Cloud SQL on {target}", "info")
         try:
             output = self.run_command(
-                f"gcloud sql instances list --format=json", timeout=60
+                "gcloud sql instances list --format=json", timeout=60
             )
             if output:
                 instances = json.loads(output)
@@ -1126,7 +1117,7 @@ class CloudAttack:
         self.log(f"[GCP] Enumerating GKE clusters on {target}", "info")
         try:
             output = self.run_command(
-                f"gcloud container clusters list --format=json", timeout=60
+                "gcloud container clusters list --format=json", timeout=60
             )
             if output:
                 clusters = json.loads(output)
@@ -1258,7 +1249,7 @@ class CloudAttack:
             output = self.run_command("gsutil ls -p {} -b".format(target), timeout=30)
             if not output:
                 return "No buckets found"
-            buckets = [l.strip().rstrip("/") for l in output.strip().split("\n") if l.startswith("gs://")]
+            buckets = [ln.strip().rstrip("/") for ln in output.strip().split("\n") if ln.startswith("gs://")]
             result_lines = []
             for bucket in buckets:
                 iam = self.run_command(
