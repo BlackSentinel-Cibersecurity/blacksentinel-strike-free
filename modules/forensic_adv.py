@@ -129,7 +129,9 @@ class ForensicAdvanced:
         """Extract metadata from disk image using imagemagick/exiftool."""
         target = safe_exec.validate_arg(target, field="target")
         try:
-            output = self.run_command(f"exiftool {target} 2>/dev/null || identify -verbose {target} 2>/dev/null")
+            output = safe_exec.run_or(["exiftool", target])
+            if output.startswith("[could not run"):
+                output = safe_exec.run_or(["identify", "-verbose", target])
             result = f"Metadata Extraction\nTarget: {target}\n{output}"
             self.results["disk_metadata"] = result
             return result

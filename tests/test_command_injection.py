@@ -391,3 +391,57 @@ def test_bruteforce_hydra_is_argv_not_shell(monkeypatch):
     assert isinstance(cmd, (list, tuple)), "hydra must be invoked as argv"
     assert "--evil-option" in cmd
     assert cmd[cmd.index("-l") + 1] == "--evil-option"  # bound to -l, inert
+
+
+# =========================================================================== #
+# Per-module conversions of operator commands (success / failure / missing)
+# =========================================================================== #
+def test_social_adv_gophish_uses_which(fake_tool, monkeypatch):
+    from modules.social_adv import SocialEngineeringAdvanced
+    s = SocialEngineeringAdvanced()
+    # no fake tool on PATH -> which returns None -> "not installed"
+    monkeypatch.setattr(safe_exec, "which", lambda t: None)
+    assert "not installed" in s.setup_gophish("example.com")
+    monkeypatch.setattr(safe_exec, "which", lambda t: "/usr/bin/gophish")
+    assert "available" in s.setup_gophish("example.com")
+
+
+def test_forensic_adv_metadata_success_and_missing(fake_tool):
+    from modules.forensic_adv import ForensicAdvanced
+    f = ForensicAdvanced()
+    # missing both tools -> explicit could-not-run, never empty/clean
+    out = f.disk_metadata_extraction("/tmp/x.img")
+    assert "could not run" in out
+    # exiftool present -> its output is used
+    fake_tool("exiftool", stdout="Model: TestCam\n")
+    out = f.disk_metadata_extraction("/tmp/x.img")
+    assert "TestCam" in out
+
+
+def test_honeypot_port_check_uses_socket():
+    import socket as _socket
+    from modules.honeypot_detect import HoneypotDetection
+    srv = _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM)
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(1)
+    port = srv.getsockname()[1]
+    try:
+        hp = HoneypotDetection()
+        res = hp.detect_honeypot_port_unusual("127.0.0.1", ports=[port])
+        assert str(port) in res and "open" in res.lower()
+    finally:
+        srv.close()
+
+
+def test_honeypot_ssh_is_argv_remote_cmd_one_arg(monkeypatch):
+    from modules.honeypot_detect import HoneypotDetection
+    seen = {}
+    monkeypatch.setattr(safe_exec, "completed_pipe",
+                        lambda cmd, **k: seen.setdefault("cmd", cmd) or
+                        subprocess.CompletedProcess(cmd, 0, "", ""))
+    HoneypotDetection().detect_honeypot_open_files("1.2.3.4")
+    cmd = seen["cmd"]
+    assert isinstance(cmd, list) and cmd[0] == "ssh"
+    assert "1.2.3.4" in cmd
+    # the remote command (with its ; and 2>/dev/null) is a SINGLE argv element
+    assert any(";" in part and "/proc/version" in part for part in cmd)

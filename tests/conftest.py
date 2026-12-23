@@ -1,4 +1,5 @@
 import sys
+import os
 import json
 import shutil
 import pytest
@@ -90,3 +91,23 @@ def sample_operator():
         "full_name": "Test User",
         "email": "test@example.com",
     }
+
+
+@pytest.fixture
+def fake_tool(tmp_path, monkeypatch):
+    """Put fake executables on PATH for success/failure/missing-tool tests."""
+    bindir = tmp_path / "fakebin"
+    bindir.mkdir()
+    monkeypatch.setenv("PATH", str(bindir) + os.pathsep + os.environ.get("PATH", ""))
+
+    def make(name, stdout="", rc=0, stderr=""):
+        f = bindir / name
+        f.write_text(
+            "#!/usr/bin/env python3\nimport sys\n"
+            f"sys.stdout.write({stdout!r})\n"
+            f"sys.stderr.write({stderr!r})\n"
+            f"sys.exit({rc})\n"
+        )
+        f.chmod(0o755)
+        return f
+    return make

@@ -48,10 +48,8 @@ class SocialEngineeringAdvanced:
     # ================================================================ PHISHING SIMULATION
     def setup_gophish(self, target_domain):
         self._log(f"[*] Setting up GoPhish campaign for {target_domain}")
-        output = self.run_command("which gophish 2>/dev/null || echo 'gophish not installed'", timeout=5)
-        if "not installed" in output:
+        if safe_exec.which("gophish") is None:
             return f"[*] GoPhish not installed. Install from: https://getgophish.com\n[*] Config for {target_domain}: Create campaign with template URLs pointing to gophish server"
-        output = self.run_command("gophish --version 2>&1 || echo 'available'", timeout=5)
         return f"[+] GoPhish available. Configure campaign for {target_domain}:\n1. Create email template\n2. Set sending profile\n3. Import user group\n4. Configure landing page\n5. Launch campaign"
 
     def create_phishing_email(self, scenario="credential_harvest"):

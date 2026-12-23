@@ -126,11 +126,12 @@ class HoneypotDetection:
             ports = self.KNOWN_HONEYPOT_PORTS
         found = []
         for port in ports:
-            output = self.run_command(
-                f"nc -z -w 2 {target} {port} 2>&1 && echo OPEN", timeout=5
-            )
-            if "OPEN" in output:
+            try:
+                sock = socket.create_connection((target, int(port)), timeout=2)
+                sock.close()
                 found.append(port)
+            except OSError:
+                pass
         if found:
             return f"[SUSPICIOUS] Honeypot-common ports open: {found}"
         return "[INFO] No honeypot-common ports detected open"
@@ -375,7 +376,8 @@ class HoneypotDetection:
         """Check if /proc or sysfs files reveal honeypot emulators."""
         target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(
-            f"ssh {target} 'cat /proc/version 2>/dev/null; uname -a 2>/dev/null'", timeout=10
+            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", target,
+             "cat /proc/version 2>/dev/null; uname -a 2>/dev/null"], timeout=10
         )
         emulator_signs = ["qemu", "virtualbox", "vmware", "xen", "docker", "lxc", "container"]
         for sign in emulator_signs:
@@ -501,7 +503,8 @@ class HoneypotDetection:
         """Check network interfaces for virtual adapters common in honeypots."""
         target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(
-            f"ssh {target} 'ip link show 2>/dev/null || ifconfig 2>/dev/null'", timeout=10
+            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", target,
+             "ip link show 2>/dev/null || ifconfig 2>/dev/null"], timeout=10
         )
         virtual_ifs = ["virbr", "br-", "docker", "veth", "tun", "tap", "dummy"]
         found = [v for v in virtual_ifs if v.lower() in output.lower()]

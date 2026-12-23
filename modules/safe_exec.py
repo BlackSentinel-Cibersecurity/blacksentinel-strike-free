@@ -33,6 +33,7 @@ This module is the single place that talks to :mod:`subprocess`. It offers:
 
 import os
 import shlex
+import shutil
 import stat
 import subprocess
 
@@ -42,6 +43,7 @@ __all__ = [
     "validate_arg",
     "validate_url",
     "quote",
+    "which",
     "run",
     "completed",
     "completed_pipe",
@@ -119,6 +121,11 @@ def is_socket(path):
         return stat.S_ISSOCK(os.stat(path).st_mode)
     except OSError:
         return False
+
+
+def which(tool):
+    """Return the path to ``tool`` on PATH, or None (``shutil.which``)."""
+    return shutil.which(tool)
 
 
 def validate_arg(value, *, field="arg"):
