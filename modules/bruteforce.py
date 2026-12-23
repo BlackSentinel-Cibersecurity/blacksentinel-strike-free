@@ -1117,6 +1117,7 @@ class BruteForceModule:
 
     def pop3_bruteforce(self, target, usernames=None, wordlist=None):
         """POP3 brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         if usernames is None:

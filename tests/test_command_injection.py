@@ -84,12 +84,19 @@ def test_run_passes_injection_as_single_token(marker):
 
 
 def test_real_pipeline_semantics_preserved():
-    # run_capture still runs genuine pipes and redirections, shell-free.
-    out, _, rc = safe_exec.run_capture("printf 'a\\nb\\na\\n' | grep a | wc -l")
+    # Real pipelines are expressed as a list of argv lists (shell-free).
+    out, _, rc = safe_exec.run_capture([["printf", "a\\nb\\na\\n"], ["grep", "a"], ["wc", "-l"]])
     assert out.strip() == "2"
     assert rc == 0
-    out, _, _ = safe_exec.run_capture("printf 'hello\\n' | tr a-z A-Z")
+    out, _, _ = safe_exec.run_capture([["printf", "hello\\n"], ["tr", "a-z", "A-Z"]])
     assert out.strip() == "HELLO"
+
+
+def test_string_pipe_does_not_pipe():
+    # The string form no longer splits on '|': it is one inert command, so an
+    # interpolated value can never open a pipe stage.
+    out, _, _ = safe_exec.run_capture("echo a | grep a")
+    assert out.strip() == "a | grep a"
 
 
 def test_run_capture_does_not_interpret_and_or(marker):
@@ -223,8 +230,9 @@ def test_redirection_write_is_refused(marker, payload):
 
 def test_devnull_and_merge_still_work():
     assert safe_exec.completed("echo hi 2>/dev/null").stdout.strip() == "hi"
-    out, _, _ = safe_exec.run_capture("printf 'a\\nb\\n' 2>&1 | grep a")
-    assert out.strip() == "a"
+    # 2>&1 merge on a single command
+    cp = safe_exec.completed("ls /nonexistent_xyz 2>&1")
+    assert cp.returncode != 0 and cp.stdout  # stderr merged into stdout
 
 
 def test_tilde_not_expanded():

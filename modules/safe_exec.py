@@ -48,6 +48,7 @@ __all__ = [
     "check_output",
     "popen",
     "run_capture",
+    "run_or",
     "sh",
 ]
 
@@ -226,66 +227,6 @@ def _parse_stage(tokens):
     return argv, stdout_to, stderr_to
 
 
-def _run_single_pipeline(segment, timeout, text):
-    """Run one pipeline segment (stages joined by ``|``) with no shell."""
-    stage_tokens = [[]]
-    for tok in shlex.split(segment):
-        if tok == "|":
-            stage_tokens.append([])
-        else:
-            stage_tokens[-1].append(tok)
-
-    procs = []
-    prev_stdout = None
-    open_files = []
-    last = len(stage_tokens) - 1
-    try:
-        for idx, tokens in enumerate(stage_tokens):
-            argv, stdout_to, stderr_to = _parse_stage(tokens)
-            if not argv:
-                raise UnsafeCommandError(f"empty command stage in: {segment!r}")
-
-            stdin = prev_stdout
-            # _parse_stage only ever yields None / DEVNULL / STDOUT (file
-            # redirections are refused), so there is no file-open path here.
-            if stdout_to is None:
-                stdout = subprocess.PIPE
-            else:
-                stdout = stdout_to
-
-            if stderr_to is None:
-                stderr = subprocess.PIPE if idx == last else None
-            else:
-                stderr = stderr_to
-
-            proc = subprocess.Popen(
-                argv, stdin=stdin, stdout=stdout, stderr=stderr, text=text
-            )
-            procs.append(proc)
-            if prev_stdout is not None:
-                prev_stdout.close()
-            prev_stdout = proc.stdout if stdout == subprocess.PIPE else None
-
-        final = procs[-1]
-        out, err = final.communicate(timeout=timeout)
-        for p in procs[:-1]:
-            try:
-                p.wait(timeout=1)
-            except Exception:
-                p.kill()
-        return out or "", err or "", final.returncode
-    except subprocess.TimeoutExpired:
-        for p in procs:
-            p.kill()
-        raise
-    finally:
-        for fh in open_files:
-            try:
-                fh.close()
-            except Exception:
-                pass
-
-
 def _run_argv_pipeline(stages, timeout, text):
     """Run explicit argv-list stages piped together, no shell.
 
@@ -349,7 +290,36 @@ def run_capture(cmd, timeout=None, text=True):
             [str(a) for a in cmd], capture_output=True, text=text, timeout=timeout
         )
         return proc.stdout or "", proc.stderr or "", proc.returncode
-    return _run_single_pipeline(cmd, timeout, text)
+    # STRING form: run as a SINGLE command, NO pipe splitting. A ``|`` in the
+    # string is an inert argv token, so an interpolated value can never open a
+    # new pipe stage. For a real pipeline, pass a list of argv lists.
+    cp = run(cmd, timeout=timeout, text=text)
+    return cp.stdout or "", cp.stderr or "", cp.returncode
+
+
+def run_or(argv, fallback=None, timeout=None):
+    """Run ``argv`` shell-free; replace a ``tool ... || echo 'fallback'`` pattern.
+
+    Returns combined stdout+stderr on success. On a non-zero exit it returns
+    ``fallback`` (the message the shell ``|| echo`` would have printed) when one
+    is given. A missing tool, a timeout, or a failure with no fallback returns an
+    explicit ``[could not run: ...]`` string -- never an empty string and never a
+    word a caller would read as a positive finding, so a check that could not run
+    is never mistaken for a clean or successful result.
+    """
+    tool = argv[0] if argv else "?"
+    try:
+        cp = run(argv, timeout=timeout)
+    except FileNotFoundError:
+        return f"[could not run: '{tool}' not found]"
+    except subprocess.TimeoutExpired:
+        return f"[could not run: '{tool}' timed out]"
+    if cp.returncode != 0:
+        if fallback is not None:
+            return fallback
+        out = (cp.stdout or "") + (cp.stderr or "")
+        return out if out.strip() else f"[could not run: '{tool}' exited {cp.returncode}]"
+    return (cp.stdout or "") + (cp.stderr or "")
 
 
 def _argv_and_redirects(cmd):
