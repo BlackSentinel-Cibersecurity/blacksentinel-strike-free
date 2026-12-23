@@ -58,4 +58,5 @@ exclude_dirs = ["tests", "venv"]
 
 [tool.flake8]
 max-line-length = 120
-exclude = [".git", "__pycache__", "tests", "venv"]
+extend-ignore = ["E501"]
+exclude = [".git", "__pycache__", "tests", "venv", "build"]

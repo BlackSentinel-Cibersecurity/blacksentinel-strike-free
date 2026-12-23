@@ -6,6 +6,7 @@
 """
 
 import subprocess
+from modules import safe_exec
 import glob as _glob
 from datetime import datetime
 from pathlib import Path
@@ -59,6 +60,7 @@ class BruteForceModule:
 
     def _run_hydra(self, target, service, username=None, wordlist=None, threads=4, extra_args=""):
         """Common hydra execution wrapper"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
 
@@ -72,11 +74,10 @@ class BruteForceModule:
             cmd_parts.extend(extra_args.split())
         cmd_parts.extend([target, service])
 
-        cmd = " ".join(cmd_parts)
-        self.log(f"Executing: {cmd}", "info")
+        self.log(f"Executing: {' '.join(cmd_parts)}", "info")
 
         try:
-            result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=600)
+            result = safe_exec.completed(cmd_parts, timeout=600)
             output = result.stdout + result.stderr
             return output
         except subprocess.TimeoutExpired:
@@ -108,6 +109,7 @@ class BruteForceModule:
 
     def ssh_bruteforce(self, target, username, wordlist=None, threads=4):
         """SSH brute force"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         self.log(f"Starting SSH brute force on {target}", "warning")
@@ -115,10 +117,10 @@ class BruteForceModule:
         self.stats["start_time"] = datetime.now().isoformat()
         self.stats["services_tested"].append("ssh")
 
-        cmd = f"hydra -l {username} -P {wordlist} -t {threads} {target} ssh"
+        cmd = ["hydra", "-l", username, "-P", wordlist, "-t", str(threads), target, "ssh"]
 
         try:
-            result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=600)
+            result = safe_exec.completed(cmd, timeout=600)
             output = result.stdout + result.stderr
 
             # Parse found credentials
@@ -151,6 +153,7 @@ class BruteForceModule:
 
     def ssh_bruteforce_advanced(self, target, usernames=None, wordlist=None, threads=4):
         """Advanced SSH brute with multiple users"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         if usernames is None:
@@ -167,9 +170,9 @@ class BruteForceModule:
             if not self.is_running:
                 return ""
             self.log(f"Testing user: {user}", "info")
-            cmd = f"hydra -l {user} -P {wordlist} -t {threads} {target} ssh"
+            cmd = ["hydra", "-l", user, "-P", wordlist, "-t", str(threads), target, "ssh"]
             try:
-                result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=600)
+                result = safe_exec.completed(cmd, timeout=600)
                 output = result.stdout + result.stderr
                 self._parse_hydra_output(output, "ssh", target)
                 return output
@@ -199,6 +202,7 @@ class BruteForceModule:
 
     def ftp_bruteforce(self, target, username, wordlist=None, threads=4):
         """FTP brute force"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         self.log(f"Starting FTP brute force on {target}", "warning")
@@ -206,10 +210,10 @@ class BruteForceModule:
         self.stats["start_time"] = datetime.now().isoformat()
         self.stats["services_tested"].append("ftp")
 
-        cmd = f"hydra -l {username} -P {wordlist} -t {threads} {target} ftp"
+        cmd = ["hydra", "-l", username, "-P", wordlist, "-t", str(threads), target, "ftp"]
 
         try:
-            result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=600)
+            result = safe_exec.completed(cmd, timeout=600)
             output = result.stdout + result.stderr
 
             for line in output.split('\n'):
@@ -241,6 +245,7 @@ class BruteForceModule:
 
     def ftp_bruteforce_advanced(self, target, usernames=None, wordlist=None, threads=4):
         """Advanced FTP brute with multiple users"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         if usernames is None:
@@ -257,9 +262,9 @@ class BruteForceModule:
             if not self.is_running:
                 return ""
             self.log(f"Testing user: {user}", "info")
-            cmd = f"hydra -l {user} -P {wordlist} -t {threads} {target} ftp"
+            cmd = ["hydra", "-l", user, "-P", wordlist, "-t", str(threads), target, "ftp"]
             try:
-                result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=600)
+                result = safe_exec.completed(cmd, timeout=600)
                 output = result.stdout + result.stderr
                 self._parse_hydra_output(output, "ftp", target)
                 return output
@@ -289,6 +294,7 @@ class BruteForceModule:
 
     def http_bruteforce(self, target, username, wordlist=None, path="/", threads=4):
         """HTTP brute force"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         self.log(f"Starting HTTP brute force on {target}", "warning")
@@ -296,10 +302,10 @@ class BruteForceModule:
         self.stats["start_time"] = datetime.now().isoformat()
         self.stats["services_tested"].append("http")
 
-        cmd = f"hydra -l {username} -P {wordlist} -t {threads} {target} http-get {path}"
+        cmd = ["hydra", "-l", username, "-P", wordlist, "-t", str(threads), target, "http-get", path]
 
         try:
-            result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=600)
+            result = safe_exec.completed(cmd, timeout=600)
             output = result.stdout + result.stderr
 
             for line in output.split('\n'):
@@ -331,6 +337,7 @@ class BruteForceModule:
 
     def http_basic_brute(self, target, path="/", usernames=None, wordlist=None):
         """HTTP Basic Auth brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         if usernames is None:
@@ -368,7 +375,10 @@ class BruteForceModule:
                 self.stats["total_attempts"] += 1
 
                 try:
-                    response = requests.get(url, auth=(username, password), timeout=10, verify=False)
+                    # nosec B501 - authorized test against an operator-chosen target; pentest
+                    # hosts routinely use self-signed/expired certs, so TLS verification is
+                    # intentionally disabled here.
+                    response = requests.get(url, auth=(username, password), timeout=10, verify=False)  # nosec B501
                     if response.status_code == 200:
                         cred = {
                             "service": "http_basic",
@@ -403,6 +413,7 @@ class BruteForceModule:
 
     def http_form_brute(self, target, path="/login", user_field="username", pass_field="password", wordlist=None):
         """HTTP form brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
 
@@ -441,7 +452,8 @@ class BruteForceModule:
 
                 try:
                     data = {user_field: username, pass_field: password}
-                    response = requests.post(url, data=data, timeout=10, verify=False, allow_redirects=False)
+                    response = requests.post(url, data=data, timeout=10, verify=False,  # nosec B501 - authorized test against an operator-chosen target; see note above.
+                                             allow_redirects=False)  # nosec B501
 
                     if response.status_code in [200, 302] and "invalid" not in response.text.lower():
                         cred = {
@@ -477,6 +489,7 @@ class BruteForceModule:
 
     def smb_bruteforce(self, target, username, wordlist=None, threads=4):
         """SMB brute force"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         self.log(f"Starting SMB brute force on {target}", "warning")
@@ -484,10 +497,10 @@ class BruteForceModule:
         self.stats["start_time"] = datetime.now().isoformat()
         self.stats["services_tested"].append("smb")
 
-        cmd = f"hydra -l {username} -P {wordlist} -t {threads} {target} smb"
+        cmd = ["hydra", "-l", username, "-P", wordlist, "-t", str(threads), target, "smb"]
 
         try:
-            result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=600)
+            result = safe_exec.completed(cmd, timeout=600)
             output = result.stdout + result.stderr
 
             for line in output.split('\n'):
@@ -519,6 +532,7 @@ class BruteForceModule:
 
     def smb_bruteforce_advanced(self, target, usernames=None, wordlist=None):
         """Advanced SMB brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         if usernames is None:
@@ -535,9 +549,9 @@ class BruteForceModule:
             if not self.is_running:
                 return ""
             self.log(f"Testing user: {user}", "info")
-            cmd = f"hydra -l {user} -P {wordlist} -t 4 {target} smb"
+            cmd = ["hydra", "-l", user, "-P", wordlist, "-t", "4", target, "smb"]
             try:
-                result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=600)
+                result = safe_exec.completed(cmd, timeout=600)
                 output = result.stdout + result.stderr
                 self._parse_hydra_output(output, "smb", target)
                 return output
@@ -567,6 +581,7 @@ class BruteForceModule:
 
     def mysql_bruteforce(self, target, username, wordlist=None, threads=4):
         """MySQL brute force"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         self.log(f"Starting MySQL brute force on {target}", "warning")
@@ -574,10 +589,10 @@ class BruteForceModule:
         self.stats["start_time"] = datetime.now().isoformat()
         self.stats["services_tested"].append("mysql")
 
-        cmd = f"hydra -l {username} -P {wordlist} -t {threads} {target} mysql"
+        cmd = ["hydra", "-l", username, "-P", wordlist, "-t", str(threads), target, "mysql"]
 
         try:
-            result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=600)
+            result = safe_exec.completed(cmd, timeout=600)
             output = result.stdout + result.stderr
 
             for line in output.split('\n'):
@@ -609,6 +624,7 @@ class BruteForceModule:
 
     def rdp_bruteforce(self, target, username, wordlist=None, threads=4):
         """RDP brute force"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         self.log(f"Starting RDP brute force on {target}", "warning")
@@ -616,10 +632,10 @@ class BruteForceModule:
         self.stats["start_time"] = datetime.now().isoformat()
         self.stats["services_tested"].append("rdp")
 
-        cmd = f"hydra -l {username} -P {wordlist} -t {threads} {target} rdp"
+        cmd = ["hydra", "-l", username, "-P", wordlist, "-t", str(threads), target, "rdp"]
 
         try:
-            result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=600)
+            result = safe_exec.completed(cmd, timeout=600)
             output = result.stdout + result.stderr
 
             for line in output.split('\n'):
@@ -651,6 +667,7 @@ class BruteForceModule:
 
     def mssql_bruteforce(self, target, usernames=None, wordlist=None):
         """MSSQL brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         if usernames is None:
@@ -667,9 +684,9 @@ class BruteForceModule:
             if not self.is_running:
                 return ""
             self.log(f"Testing user: {user}", "info")
-            cmd = f"hydra -l {user} -P {wordlist} -t 4 {target} mssql"
+            cmd = ["hydra", "-l", user, "-P", wordlist, "-t", "4", target, "mssql"]
             try:
-                result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=600)
+                result = safe_exec.completed(cmd, timeout=600)
                 output = result.stdout + result.stderr
                 self._parse_hydra_output(output, "mssql", target)
                 return output
@@ -699,6 +716,7 @@ class BruteForceModule:
 
     def oracle_bruteforce(self, target, usernames=None, wordlist=None):
         """Oracle TNS brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         if usernames is None:
@@ -715,9 +733,9 @@ class BruteForceModule:
             if not self.is_running:
                 return ""
             self.log(f"Testing user: {user}", "info")
-            cmd = f"hydra -l {user} -P {wordlist} -t 4 {target} oracle-sid"
+            cmd = ["hydra", "-l", user, "-P", wordlist, "-t", "4", target, "oracle-sid"]
             try:
-                result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=600)
+                result = safe_exec.completed(cmd, timeout=600)
                 output = result.stdout + result.stderr
                 self._parse_hydra_output(output, "oracle", target)
                 return output
@@ -747,6 +765,7 @@ class BruteForceModule:
 
     def postgresql_bruteforce(self, target, usernames=None, wordlist=None):
         """PostgreSQL brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         if usernames is None:
@@ -763,9 +782,9 @@ class BruteForceModule:
             if not self.is_running:
                 return ""
             self.log(f"Testing user: {user}", "info")
-            cmd = f"hydra -l {user} -P {wordlist} -t 4 {target} postgres"
+            cmd = ["hydra", "-l", user, "-P", wordlist, "-t", "4", target, "postgres"]
             try:
-                result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=600)
+                result = safe_exec.completed(cmd, timeout=600)
                 output = result.stdout + result.stderr
                 self._parse_hydra_output(output, "postgresql", target)
                 return output
@@ -795,6 +814,7 @@ class BruteForceModule:
 
     def redis_bruteforce(self, target, wordlist=None):
         """Redis AUTH brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
 
@@ -819,9 +839,10 @@ class BruteForceModule:
 
             self.stats["total_attempts"] += 1
 
-            cmd = f'echo "AUTH {password}" | nc -w 2 {target} 6379'
+            stages = [["echo", f"AUTH {password}"],
+                      ["nc", "-w", "2", safe_exec.validate_arg(target), "6379"]]
             try:
-                result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=5)
+                result = safe_exec.completed_pipe(stages, timeout=5)
                 output = result.stdout + result.stderr
 
                 if "+OK" in output:
@@ -854,6 +875,7 @@ class BruteForceModule:
 
     def mongodb_bruteforce(self, target, usernames=None, wordlist=None):
         """MongoDB brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         if usernames is None:
@@ -885,7 +907,7 @@ class BruteForceModule:
 
                 cmd = f"mongo --host {target} --port 27017 -u {username} -p {password} --authenticationDatabase admin --eval 'db.runCommand({{connectionStatus:1}})' 2>&1"
                 try:
-                    result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=10)
+                    result = safe_exec.completed(cmd, timeout=10)
                     output = result.stdout + result.stderr
 
                     if "authenticated" in output and '"ok" : 1' in output:
@@ -918,6 +940,7 @@ class BruteForceModule:
 
     def snmp_bruteforce(self, target, community_strings=None):
         """SNMP community brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if community_strings is None:
             community_strings = [
                 "public", "private", "community", "manager", "admin",
@@ -940,7 +963,7 @@ class BruteForceModule:
 
             cmd = f"snmpwalk -v2c -c {community} {target} system 2>&1"
             try:
-                result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=10)
+                result = safe_exec.completed(cmd, timeout=10)
                 output = result.stdout + result.stderr
 
                 if "SNMPv2-MIB" in output and "No response" not in output:
@@ -972,6 +995,7 @@ class BruteForceModule:
 
     def vnc_bruteforce(self, target, wordlist=None):
         """VNC brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
 
@@ -980,7 +1004,6 @@ class BruteForceModule:
         self.stats["start_time"] = datetime.now().isoformat()
         self.stats["services_tested"].append("vnc")
 
-        cmd = f"hydra -P {wordlist} -t 4 {target} vnc"
         output = self._run_hydra(target, "vnc", wordlist=wordlist)
         found = self._parse_hydra_output(output, "vnc", target)
 
@@ -996,6 +1019,7 @@ class BruteForceModule:
 
     def telnet_bruteforce(self, target, usernames=None, wordlist=None):
         """Telnet brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         if usernames is None:
@@ -1012,9 +1036,9 @@ class BruteForceModule:
             if not self.is_running:
                 return ""
             self.log(f"Testing user: {user}", "info")
-            cmd = f"hydra -l {user} -P {wordlist} -t 4 {target} telnet"
+            cmd = ["hydra", "-l", user, "-P", wordlist, "-t", "4", target, "telnet"]
             try:
-                result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=600)
+                result = safe_exec.completed(cmd, timeout=600)
                 output = result.stdout + result.stderr
                 self._parse_hydra_output(output, "telnet", target)
                 return output
@@ -1044,6 +1068,7 @@ class BruteForceModule:
 
     def smtp_bruteforce(self, target, usernames=None, wordlist=None):
         """SMTP brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         if usernames is None:
@@ -1060,9 +1085,9 @@ class BruteForceModule:
             if not self.is_running:
                 return ""
             self.log(f"Testing user: {user}", "info")
-            cmd = f"hydra -l {user} -P {wordlist} -t 4 {target} smtp"
+            cmd = ["hydra", "-l", user, "-P", wordlist, "-t", "4", target, "smtp"]
             try:
-                result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=600)
+                result = safe_exec.completed(cmd, timeout=600)
                 output = result.stdout + result.stderr
                 self._parse_hydra_output(output, "smtp", target)
                 return output
@@ -1092,6 +1117,7 @@ class BruteForceModule:
 
     def pop3_bruteforce(self, target, usernames=None, wordlist=None):
         """POP3 brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         if usernames is None:
@@ -1108,9 +1134,9 @@ class BruteForceModule:
             if not self.is_running:
                 return ""
             self.log(f"Testing user: {user}", "info")
-            cmd = f"hydra -l {user} -P {wordlist} -t 4 {target} pop3"
+            cmd = ["hydra", "-l", user, "-P", wordlist, "-t", "4", target, "pop3"]
             try:
-                result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=600)
+                result = safe_exec.completed(cmd, timeout=600)
                 output = result.stdout + result.stderr
                 self._parse_hydra_output(output, "pop3", target)
                 return output
@@ -1140,6 +1166,7 @@ class BruteForceModule:
 
     def imap_bruteforce(self, target, usernames=None, wordlist=None):
         """IMAP brute"""
+        target = safe_exec.validate_arg(target, field="target")
         if wordlist is None:
             wordlist = _DEFAULT_WORDLIST
         if usernames is None:
@@ -1156,9 +1183,9 @@ class BruteForceModule:
             if not self.is_running:
                 return ""
             self.log(f"Testing user: {user}", "info")
-            cmd = f"hydra -l {user} -P {wordlist} -t 4 {target} imap"
+            cmd = ["hydra", "-l", user, "-P", wordlist, "-t", "4", target, "imap"]
             try:
-                result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=600)
+                result = safe_exec.completed(cmd, timeout=600)
                 output = result.stdout + result.stderr
                 self._parse_hydra_output(output, "imap", target)
                 return output
@@ -1188,6 +1215,7 @@ class BruteForceModule:
 
     def credential_stuffing(self, target, service, credential_file):
         """Credential list reuse"""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Starting credential stuffing on {target} for {service}", "warning")
         self.is_running = True
         self.stats["start_time"] = datetime.now().isoformat()
@@ -1212,9 +1240,9 @@ class BruteForceModule:
             username, password = cred[0], cred[1]
             self.stats["total_attempts"] += 1
 
-            cmd = f"hydra -l {username} -p {password} {target} {service}"
+            cmd = ["hydra", "-l", username, "-p", password, target, service]
             try:
-                result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=30)
+                result = safe_exec.completed(cmd, timeout=30)
                 output = result.stdout + result.stderr
 
                 if f'[{service}]' in output and 'host:' in output:
@@ -1246,6 +1274,7 @@ class BruteForceModule:
 
     def password_spray(self, target, service, password, usernames):
         """Single password against many users"""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Starting password spray on {target} for {service}", "warning")
         self.is_running = True
         self.stats["start_time"] = datetime.now().isoformat()
@@ -1259,9 +1288,9 @@ class BruteForceModule:
 
             self.stats["total_attempts"] += 1
 
-            cmd = f"hydra -l {username} -p {password} {target} {service}"
+            cmd = ["hydra", "-l", username, "-p", password, target, service]
             try:
-                result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=30)
+                result = safe_exec.completed(cmd, timeout=30)
                 output = result.stdout + result.stderr
 
                 if f'[{service}]' in output and 'host:' in output:
@@ -1298,7 +1327,7 @@ class BruteForceModule:
 
         # Save found credentials
         if self.found_credentials:
-            report = self.generate_report()
+            self.generate_report()
             # TODO: Save report
             self.log(f"Credentials found: {len(self.found_credentials)}", "success")
 
@@ -1333,7 +1362,9 @@ class BruteForceModule:
             "raw_results": self.results
         }
 
-        self.log(f"Report generated: {len(self.found_credentials)} credentials found in {self.stats['total_attempts']} attempts", "success")
+        self.log(
+            f"Report generated: {len(self.found_credentials)} credentials found in {self.stats['total_attempts']} attempts",
+            "success")
         return report
 
     def _calculate_duration(self):

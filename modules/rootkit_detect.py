@@ -7,10 +7,8 @@ Copyright (c) 2024-2025 BlackSentinel Strike - All Rights Reserved
 """
 
 import subprocess
+from modules import safe_exec
 import os
-import re
-import hashlib
-import time
 import shutil
 import glob
 from datetime import datetime
@@ -29,11 +27,19 @@ class RootkitDetection:
             self.callback(message, level)
 
     def run_command(self, cmd, timeout=30):
-        """Execute a shell command and return stdout."""
+        """Run a fixed local-inspection command and return stdout.
+
+        This is a local rootkit detector: the commands are developer-authored
+        constants that legitimately need shell features (``&&``, ``for``,
+        ``$(uname -r)`` ...). They run through the single audited shell helper so
+        the checks actually execute -- a check that silently fails to run must
+        never look like a clean result. The only interpolated values are local
+        filesystem names (a PID, a path, a ``.ko`` name); a rootkit could plant a
+        maliciously-named file, so every such value is wrapped with
+        ``safe_exec.quote()`` at the call site before it reaches this method.
+        """
         try:
-            result = subprocess.run(
-                cmd, shell=True, capture_output=True, text=True, timeout=timeout
-            )
+            result = safe_exec.sh(cmd, timeout=timeout)
             return result.stdout.strip()
         except subprocess.TimeoutExpired:
             return "TIMEOUT: Command exceeded time limit"
@@ -60,18 +66,18 @@ class RootkitDetection:
         if ld_preload_file and "No such file" not in ld_preload_file:
             results.append(f"/etc/ld.so.preload contents: {ld_preload_file}")
 
-        global_ld = self.run_command("ls /etc/ld.so.preload 2>/dev/null && cat /etc/ld.so.preload")
+        global_ld = safe_exec.sh_text("ls /etc/ld.so.preload 2>/dev/null && cat /etc/ld.so.preload")
         if global_ld and "No such file" not in global_ld:
             results.append(f"System-wide preload detected: {global_ld}")
 
-        suspicious_envs = self.run_command(
+        suspicious_envs = safe_exec.sh_text(
             "env | grep -iE '(LD_PRELOAD|LD_LIBRARY_PATH|LD_ELF_LIBRARY_PATH)' 2>/dev/null"
         )
         if suspicious_envs:
             results.append(f"Suspicious env vars: {suspicious_envs}")
 
         for profile in ["/etc/profile", "/etc/profile.d/*.sh"]:
-            content = self.run_command(f"grep -l 'LD_PRELOAD' {profile} 2>/dev/null")
+            content = self.run_command(f"grep -l 'LD_PRELOAD' {safe_exec.quote(profile)} 2>/dev/null")
             if content:
                 results.append(f"LD_PRELOAD reference found in: {content}")
 
@@ -81,7 +87,7 @@ class RootkitDetection:
         if bashrc_injection:
             results.append(f"LD_PRELOAD in shell profiles: {bashrc_injection}")
 
-        pldd_check = self.run_command("ldd /bin/ls 2>/dev/null | grep -i 'not found'")
+        pldd_check = safe_exec.sh_text("ldd /bin/ls 2>/dev/null | grep -i 'not found'")
         if pldd_check:
             results.append(f"Missing libraries: {pldd_check}")
 
@@ -118,11 +124,11 @@ class RootkitDetection:
             results.append("No hidden processes detected via /proc vs ps comparison")
 
         for pid in list(ps_pids)[:20]:
-            exe_link = self.run_command(f"readlink /proc/{pid}/exe 2>/dev/null")
+            exe_link = self.run_command(f"readlink /proc/{safe_exec.quote(str(pid))}/exe 2>/dev/null")
             if exe_link and "[deleted]" in exe_link:
                 results.append(f"PID {pid} has deleted executable: {exe_link}")
 
-        cmdline_check = self.run_command(
+        cmdline_check = safe_exec.sh_text(
             "for pid in $(ls /proc/ | grep '^[0-9]' | head -30); do "
             "if [ ! -r /proc/$pid/cmdline ]; then echo \"PID $pid cmdline not readable\"; fi; done"
         )
@@ -136,31 +142,32 @@ class RootkitDetection:
         """Detect hidden files using multiple methods."""
         results = []
 
-        hidden_tmp = self.run_command("find /tmp -name '.*' -type f 2>/dev/null | head -20")
+        hidden_tmp = safe_exec.sh_text("find /tmp -name '.*' -type f 2>/dev/null | head -20")
         if hidden_tmp:
             results.append(f"Hidden files in /tmp:\n{hidden_tmp}")
 
-        hidden_dev = self.run_command("find /dev -name '.*' -type f 2>/dev/null | head -20")
+        hidden_dev = safe_exec.sh_text("find /dev -name '.*' -type f 2>/dev/null | head -20")
         if hidden_dev:
             results.append(f"Hidden files in /dev:\n{hidden_dev}")
 
-        dotdir_check = self.run_command(
+        dotdir_check = safe_exec.sh_text(
             "find / -maxdepth 3 -name '.*' -type d 2>/dev/null | grep -v -E '(/proc|/sys|/dev|/home|/root)' | head -20"
         )
         if dotdir_check:
             results.append(f"Suspicious hidden directories: {dotdir_check}")
 
-        suid_check = self.run_command(
+        suid_check = safe_exec.sh_text(
             "find /tmp /var/tmp /dev/shm -perm -4000 2>/dev/null | head -10"
         )
         if suid_check:
             results.append(f"SUID files in temp directories: {suid_check}")
 
+        # nosec B108 - lists /dev/shm to detect rootkit artifacts, not a temp file
         shm_check = self.run_command("ls -la /dev/shm/ 2>/dev/null")
         if shm_check:
-            results.append(f"/dev/shm contents: {shm_check}")
+            results.append(f"/dev/shm contents: {shm_check}")  # nosec B108 - label text in output, not a temp file path
 
-        immutable_check = self.run_command(
+        immutable_check = safe_exec.sh_text(
             "find /tmp /var/tmp -type f -exec lsattr {} + 2>/dev/null | grep -E 'i-|a-' | head -10"
         )
         if immutable_check:
@@ -173,31 +180,31 @@ class RootkitDetection:
         """Detect process injection via /proc/maps analysis."""
         results = []
 
-        suspicious_maps = self.run_command(
+        suspicious_maps = safe_exec.sh_text(
             "grep -r 'rwx.*anon' /proc/*/maps 2>/dev/null | head -30"
         )
         if suspicious_maps:
             results.append(f"Anonymous executable mappings:\n{suspicious_maps}")
 
-        memfd_check = self.run_command(
+        memfd_check = safe_exec.sh_text(
             "ls -la /proc/*/fd/ 2>/dev/null | grep memfd | head -20"
         )
         if memfd_check:
             results.append(f"memfd file descriptors detected:\n{memfd_check}")
 
-        deleted_maps = self.run_command(
+        deleted_maps = safe_exec.sh_text(
             "grep 'deleted' /proc/*/maps 2>/dev/null | head -30"
         )
         if deleted_maps:
             results.append(f"Deleted file mappings:\n{deleted_maps}")
 
-        heap_exec = self.run_command(
+        heap_exec = safe_exec.sh_text(
             "grep -E 'rw-p.*heap' /proc/*/maps 2>/dev/null | grep -v grep | head -10"
         )
         if heap_exec:
             results.append(f"Writable heap segments: {heap_exec}")
 
-        ptrace_check = self.run_command(
+        ptrace_check = safe_exec.sh_text(
             "grep -l 'TracerPid' /proc/*/status 2>/dev/null | while read f; do "
             "pid=$(echo $f | cut -d/ -f3); "
             "tracer=$(grep TracerPid $f | awk '{print $2}'); "
@@ -217,13 +224,13 @@ class RootkitDetection:
         if preload_check and "No such file" not in preload_check:
             results.append(f"Active /etc/ld.so.preload: {preload_check}")
 
-        ld_path = self.run_command(
+        ld_path = safe_exec.sh_text(
             "echo $LD_LIBRARY_PATH; echo $LD_PRELOAD; echo $LD_ELF_LIBRARY_PATH"
         )
         if ld_path:
             results.append(f"Loader env vars: {ld_path}")
 
-        loaded_libs = self.run_command(
+        loaded_libs = safe_exec.sh_text(
             "grep -h '\\.so' /proc/[0-9]*/maps 2>/dev/null | sort -u | head -40"
         )
         if loaded_libs:
@@ -239,7 +246,7 @@ class RootkitDetection:
         if custom_paths:
             results.append(f"ld.so.conf.d includes: {custom_paths}")
 
-        unusual_libs = self.run_command(
+        unusual_libs = safe_exec.sh_text(
             "find /usr/lib /lib /usr/local/lib -name '*.so.*' -newer /bin/ls 2>/dev/null | head -20"
         )
         if unusual_libs:
@@ -260,19 +267,19 @@ class RootkitDetection:
         if cron_system:
             results.append(f"System cron directories:\n{cron_system}")
 
-        cron_suspicious = self.run_command(
+        cron_suspicious = safe_exec.sh_text(
             "find /etc/cron* -type f -exec grep -l -E '(wget|curl|nc|bash|python|perl)' {} \\; 2>/dev/null"
         )
         if cron_suspicious:
             results.append(f"Suspicious cron jobs: {cron_suspicious}")
 
-        systemd_user = self.run_command(
+        systemd_user = safe_exec.sh_text(
             "find ~/.config/systemd/user -name '*.service' 2>/dev/null | head -10"
         )
         if systemd_user:
             results.append(f"User systemd services: {systemd_user}")
 
-        init_check = self.run_command("ls /etc/init.d/ 2>/dev/null | head -20")
+        init_check = safe_exec.sh_text("ls /etc/init.d/ 2>/dev/null | head -20")
         if init_check:
             results.append(f"Init.d scripts: {init_check}")
 
@@ -280,7 +287,7 @@ class RootkitDetection:
         if at_check:
             results.append(f"Scheduled at jobs: {at_check}")
 
-        autostart = self.run_command(
+        autostart = safe_exec.sh_text(
             "find ~/.config/autostart /etc/xdg/autostart -name '*.desktop' 2>/dev/null | head -10"
         )
         if autostart:
@@ -313,13 +320,13 @@ class RootkitDetection:
         if group_check:
             results.append(f"Groups with GID 0: {group_check}")
 
-        sudo_check = self.run_command(
+        sudo_check = safe_exec.sh_text(
             "grep -v '^#' /etc/sudoers 2>/dev/null | grep -E 'ALL|NOPASSWD' | head -10"
         )
         if sudo_check:
             results.append(f"Sudoers entries: {sudo_check}")
 
-        authorized_keys = self.run_command(
+        authorized_keys = safe_exec.sh_text(
             "find /home -name 'authorized_keys' -exec ls -la {} \\; 2>/dev/null"
         )
         if authorized_keys:
@@ -332,11 +339,11 @@ class RootkitDetection:
         """Detect SUID/SGID rootkit binaries."""
         results = []
 
-        suid_files = self.run_command("find / -perm -4000 -type f 2>/dev/null | head -30")
+        suid_files = safe_exec.sh_text("find / -perm -4000 -type f 2>/dev/null | head -30")
         if suid_files:
             results.append(f"SUID binaries:\n{suid_files}")
 
-        sgid_files = self.run_command("find / -perm -2000 -type f 2>/dev/null | head -30")
+        sgid_files = safe_exec.sh_text("find / -perm -2000 -type f 2>/dev/null | head -30")
         if sgid_files:
             results.append(f"SGID binaries:\n{sgid_files}")
 
@@ -352,7 +359,7 @@ class RootkitDetection:
                 if f.strip() and f.strip() not in known_good:
                     results.append(f"Non-standard SUID binary: {f.strip()}")
 
-        world_writable = self.run_command(
+        world_writable = safe_exec.sh_text(
             "find / -perm -0002 -type f -not -path '/proc/*' -not -path '/sys/*' 2>/dev/null | head -20"
         )
         if world_writable:
@@ -365,23 +372,23 @@ class RootkitDetection:
         """Detect netcat-based backdoors and reverse shells."""
         results = []
 
-        nc_procs = self.run_command(
+        nc_procs = safe_exec.sh_text(
             "ps aux | grep -E '(nc |ncat |netcat |socat )' | grep -v grep"
         )
         if nc_procs:
             results.append(f"Netcat/socat processes:\n{nc_procs}")
 
-        reverse_shells = self.run_command(
+        reverse_shells = safe_exec.sh_text(
             "ps aux | grep -E '(bash -i|/dev/tcp|mkfifo|nc -e|ncat -e)' | grep -v grep"
         )
         if reverse_shells:
             results.append(f"Possible reverse shells:\n{reverse_shells}")
 
-        listening = self.run_command("ss -tlnp 2>/dev/null || netstat -tlnp 2>/dev/null")
+        listening = safe_exec.sh_text("ss -tlnp 2>/dev/null || netstat -tlnp 2>/dev/null")
         if listening:
             results.append(f"Listening ports:\n{listening}")
 
-        established = self.run_command("ss -tnp state established 2>/dev/null | head -20")
+        established = safe_exec.sh_text("ss -tnp state established 2>/dev/null | head -20")
         if established:
             results.append(f"Established connections:\n{established}")
 
@@ -398,13 +405,13 @@ class RootkitDetection:
         """Detect SSH-based backdoors and trojanized SSH."""
         results = []
 
-        auth_keys = self.run_command(
+        auth_keys = safe_exec.sh_text(
             "find / -name 'authorized_keys' -o -name 'authorized_keys2' 2>/dev/null | head -20"
         )
         if auth_keys:
             for keyfile in auth_keys.split("\n"):
                 if keyfile.strip():
-                    content = self.run_command(f"cat {keyfile.strip()} 2>/dev/null")
+                    content = self.run_command(f"cat {safe_exec.quote(keyfile.strip())} 2>/dev/null")
                     if content:
                         results.append(f"Keys in {keyfile.strip()}:\n{content}")
 
@@ -424,7 +431,7 @@ class RootkitDetection:
         if agent_check:
             results.append(f"SSH agent sockets: {agent_check}")
 
-        sshd_modified = self.run_command(
+        sshd_modified = safe_exec.sh_text(
             "rpm -V openssh-server 2>/dev/null || dpkg -V openssh-server 2>/dev/null"
         )
         if sshd_modified:
@@ -442,23 +449,23 @@ class RootkitDetection:
             "/etc/cron.d/.quiet", "/usr/lib/.libhide",
             "/usr/lib/security", "/usr/share/.cinik",
             "/etc/ld.so.preload", "/dev/.udev/.udev.tdb",
-            "/var/tmp/.bash_history", "/dev/shm/.x",
-            "/tmp/.ICE-unix/.x", "/tmp/.X11-unix/.x",
+            "/var/tmp/.bash_history", "/dev/shm/.x",  # nosec B108 - rootkit IOC paths to detect
+            "/tmp/.ICE-unix/.x", "/tmp/.X11-unix/.x",  # nosec B108 - rootkit IOC paths to detect
             "/dev/.init.d", "/dev/.hg",
         ]
 
         for path in known_rootkit_paths:
             if os.path.exists(path):
-                stat_info = self.run_command(f"ls -la {path} 2>/dev/null")
+                stat_info = self.run_command(f"ls -la {safe_exec.quote(path)} 2>/dev/null")
                 results.append(f"Rootkit artifact found: {path} - {stat_info}")
 
-        dev_hidden = self.run_command(
+        dev_hidden = safe_exec.sh_text(
             "ls -la /dev/ 2>/dev/null | grep -E '^\\.' | head -20"
         )
         if dev_hidden:
             results.append(f"Hidden entries in /dev:\n{dev_hidden}")
 
-        modified_bins = self.run_command(
+        modified_bins = safe_exec.sh_text(
             "find /usr/bin /usr/sbin /bin /sbin -newer /etc/hostname 2>/dev/null | head -20"
         )
         if modified_bins:
@@ -471,7 +478,7 @@ class RootkitDetection:
         """Detect keylogger processes and modules."""
         results = []
 
-        keylogger_procs = self.run_command(
+        keylogger_procs = safe_exec.sh_text(
             "ps aux | grep -iE '(keylog|lkl|uberkey|logkeys|input-event)' | grep -v grep"
         )
         if keylogger_procs:
@@ -481,17 +488,17 @@ class RootkitDetection:
         if input_readers:
             results.append(f"Processes accessing input devices: {input_readers}")
 
-        input_access = self.run_command("lsof /dev/input/ 2>/dev/null | head -20")
+        input_access = safe_exec.sh_text("lsof /dev/input/ 2>/dev/null | head -20")
         if input_access:
             results.append(f"Input device access:\n{input_access}")
 
-        libhook = self.run_command(
+        libhook = safe_exec.sh_text(
             "find /usr/lib /lib -name '*hook*' -o -name '*keylog*' 2>/dev/null | head -10"
         )
         if libhook:
             results.append(f"Hook/keylog libraries: {libhook}")
 
-        xkeylog = self.run_command(
+        xkeylog = safe_exec.sh_text(
             "ps aux | grep -iE '(xinput|xev|xtrace|xkeysniffer)' | grep -v grep"
         )
         if xkeylog:
@@ -504,7 +511,7 @@ class RootkitDetection:
         """Detect timestomping by comparing filesystem timestamps."""
         results = []
 
-        recent_bins = self.run_command(
+        recent_bins = safe_exec.sh_text(
             "find /usr/bin /usr/sbin /bin /sbin -mtime -1 -type f 2>/dev/null | head -20"
         )
         if recent_bins:
@@ -513,11 +520,11 @@ class RootkitDetection:
         key_files = ["/etc/passwd", "/etc/shadow", "/etc/group", "/etc/sudoers"]
         for f in key_files:
             if os.path.exists(f):
-                stat_out = self.run_command(f"stat {f} 2>/dev/null")
+                stat_out = self.run_command(f"stat {safe_exec.quote(f)} 2>/dev/null")
                 if stat_out:
                     results.append(f"Timestamp for {f}:\n{stat_out}")
 
-        future_files = self.run_command(
+        future_files = safe_exec.sh_text(
             "find / -mtime -365 -type f -newer /tmp 2>/dev/null | head -10"
         )
         if future_files:
@@ -530,8 +537,8 @@ class RootkitDetection:
         """Detect hidden network connections not shown by standard tools."""
         results = []
 
-        proc_tcp = self.run_command("cat /proc/net/tcp 2>/dev/null | wc -l")
-        ss_count = self.run_command("ss -tn 2>/dev/null | tail -n +2 | wc -l")
+        proc_tcp = safe_exec.sh_text("cat /proc/net/tcp 2>/dev/null | wc -l")
+        ss_count = safe_exec.sh_text("ss -tn 2>/dev/null | tail -n +2 | wc -l")
         if proc_tcp and ss_count:
             proc_n = int(proc_tcp) - 1 if proc_tcp.isdigit() else 0
             ss_n = int(ss_count) if ss_count.isdigit() else 0
@@ -540,11 +547,11 @@ class RootkitDetection:
             else:
                 results.append(f"Connection counts match: {proc_n}")
 
-        proc_tcp6 = self.run_command("cat /proc/net/tcp6 2>/dev/null | head -20")
+        proc_tcp6 = safe_exec.sh_text("cat /proc/net/tcp6 2>/dev/null | head -20")
         if proc_tcp6:
             results.append(f"/proc/net/tcp6 sample:\n{proc_tcp6}")
 
-        raw_sockets = self.run_command("ss -wnp 2>/dev/null | head -10")
+        raw_sockets = safe_exec.sh_text("ss -wnp 2>/dev/null | head -10")
         if raw_sockets:
             results.append(f"Raw sockets:\n{raw_sockets}")
 
@@ -580,13 +587,13 @@ class RootkitDetection:
             if hidden:
                 results.append(f"Modules in /proc/modules but not in lsmod: {hidden}")
 
-        unsigned = self.run_command(
+        unsigned = safe_exec.sh_text(
             "find /lib/modules/$(uname -r) -name '*.ko' -exec file {} \\; 2>/dev/null | grep -i 'not signed' | head -10"
         )
         if unsigned:
             results.append(f"Unsigned kernel modules: {unsigned}")
 
-        dmesg_modules = self.run_command(
+        dmesg_modules = safe_exec.sh_text(
             "dmesg 2>/dev/null | grep -iE '(module|insmod|modprobe)' | tail -20"
         )
         if dmesg_modules:
@@ -599,10 +606,10 @@ class RootkitDetection:
         """Detect hidden kernel modules via multiple methods."""
         results = []
 
-        proc_mods = self.run_command(
+        proc_mods = safe_exec.sh_text(
             "awk '{print $1}' /proc/modules 2>/dev/null | sort"
         )
-        sysfs_mods = self.run_command("ls /sys/module/ 2>/dev/null | sort")
+        sysfs_mods = safe_exec.sh_text("ls /sys/module/ 2>/dev/null | sort")
         if proc_mods and sysfs_mods:
             proc_set = set(proc_mods.strip().split("\n"))
             sysfs_set = set(sysfs_mods.strip().split("\n"))
@@ -615,7 +622,7 @@ class RootkitDetection:
             results.append(f"Kernel tainted value: {taint}")
             results.append("Possible reasons: unsigned module loaded, OOPS, proprietary module")
 
-        syscall_info = self.run_command(
+        syscall_info = safe_exec.sh_text(
             "cat /proc/kallsyms 2>/dev/null | grep -i 'sys_call_table' | head -5"
         )
         if syscall_info:
@@ -634,18 +641,18 @@ class RootkitDetection:
         taint = self.run_command("cat /proc/sys/kernel/tainted 2>/dev/null")
         results.append(f"Kernel tainted status: {taint}")
 
-        kconfig = self.run_command(
+        kconfig = safe_exec.sh_text(
             "cat /boot/config-$(uname -r) 2>/dev/null | grep -iE '(LOCKDOWN|SECURITY|IOMMU)' | head -10"
         )
         if kconfig:
             results.append(f"Kernel security config:\n{kconfig}")
 
-        secure_boot = self.run_command(
+        secure_boot = safe_exec.sh_text(
             "mokutil --sb-state 2>/dev/null || echo 'mokutil not available'"
         )
         results.append(f"Secure Boot: {secure_boot}")
 
-        iommu = self.run_command("dmesg 2>/dev/null | grep -i iommu | head -5")
+        iommu = safe_exec.sh_text("dmesg 2>/dev/null | grep -i iommu | head -5")
         if iommu:
             results.append(f"IOMMU status:\n{iommu}")
 
@@ -660,25 +667,25 @@ class RootkitDetection:
         """Detect syscall table hooking via kallsyms."""
         results = []
 
-        syscall_table = self.run_command(
+        syscall_table = safe_exec.sh_text(
             "cat /proc/kallsyms 2>/dev/null | grep -i 'sys_call_table\\|__sys_call' | head -10"
         )
         if syscall_table:
             results.append(f"Syscall table: {syscall_table}")
 
-        hooks_check = self.run_command(
+        hooks_check = safe_exec.sh_text(
             "cat /proc/kallsyms 2>/dev/null | grep -iE '(hooked|hook|intercept)' | head -10"
         )
         if hooks_check:
             results.append(f"Hook-related symbols: {hooks_check}")
 
-        hook_dmesg = self.run_command(
+        hook_dmesg = safe_exec.sh_text(
             "dmesg 2>/dev/null | grep -iE '(hook|syscall|table)' | tail -10"
         )
         if hook_dmesg:
             results.append(f"Hook-related dmesg:\n{hook_dmesg}")
 
-        ftrace = self.run_command(
+        ftrace = safe_exec.sh_text(
             "cat /sys/kernel/debug/tracing/set_ftrace_filter 2>/dev/null | head -10"
         )
         if ftrace and ftrace.strip():
@@ -702,19 +709,19 @@ class RootkitDetection:
                 if sig.lower() in lsmod_out.lower():
                     results.append(f"KNOWN ROOTKIT MODULE DETECTED: {sig}")
 
-        module_sizes = self.run_command(
+        module_sizes = safe_exec.sh_text(
             "lsmod 2>/dev/null | awk 'NR>1 {print $1, $2}' | sort -k2 -n | head -20"
         )
         if module_sizes:
             results.append(f"Module sizes:\n{module_sizes}")
 
-        recent_modules = self.run_command(
+        recent_modules = safe_exec.sh_text(
             "dmesg 2>/dev/null | grep -i 'insmod\\|modprobe' | tail -10"
         )
         if recent_modules:
             results.append(f"Recent module loads:\n{recent_modules}")
 
-        orphan_modules = self.run_command(
+        orphan_modules = safe_exec.sh_text(
             "find /lib/modules/$(uname -r) -name '*.ko' 2>/dev/null | while read m; do "
             "modname=$(basename $m .ko); "
             "if ! grep -q $modname /proc/modules 2>/dev/null; then echo \"Unused: $m\"; fi; done | head -10"
@@ -729,7 +736,7 @@ class RootkitDetection:
         """Detect kernel log tampering."""
         results = []
 
-        dmesg_output = self.run_command("dmesg 2>/dev/null | tail -30")
+        dmesg_output = safe_exec.sh_text("dmesg 2>/dev/null | tail -30")
         if dmesg_output:
             results.append(f"Last dmesg entries:\n{dmesg_output}")
 
@@ -738,10 +745,10 @@ class RootkitDetection:
         )
         results.append(f"dmesg_restrict: {dmesg_restrict}")
 
-        dmesg_count = self.run_command("dmesg 2>/dev/null | wc -l")
+        dmesg_count = safe_exec.sh_text("dmesg 2>/dev/null | wc -l")
         results.append(f"dmesg line count: {dmesg_count}")
 
-        journal_gaps = self.run_command(
+        journal_gaps = safe_exec.sh_text(
             "journalctl -k --since '1 hour ago' 2>/dev/null | tail -10"
         )
         if journal_gaps:
@@ -754,17 +761,17 @@ class RootkitDetection:
         """Detect interrupt descriptor table hooking."""
         results = []
 
-        idt_check = self.run_command("cat /proc/interrupts 2>/dev/null | head -20")
+        idt_check = safe_exec.sh_text("cat /proc/interrupts 2>/dev/null | head -20")
         if idt_check:
             results.append(f"Interrupt info:\n{idt_check}")
 
-        irq_affinity = self.run_command(
+        irq_affinity = safe_exec.sh_text(
             "ls /proc/irq/*/smp_affinity_list 2>/dev/null | head -10"
         )
         if irq_affinity:
             results.append(f"IRQ affinity entries: {irq_affinity}")
 
-        interrupt_stats = self.run_command(
+        interrupt_stats = safe_exec.sh_text(
             "cat /proc/interrupts 2>/dev/null | awk '{if(NR>1) print $1, $2}' | sort -k2 -n | tail -10"
         )
         if interrupt_stats:
@@ -789,11 +796,11 @@ class RootkitDetection:
         if mangle_table:
             results.append(f"iptables mangle table:\n{mangle_table}")
 
-        nft = self.run_command("nft list ruleset 2>/dev/null | head -30")
+        nft = safe_exec.sh_text("nft list ruleset 2>/dev/null | head -30")
         if nft:
             results.append(f"nftables rules:\n{nft}")
 
-        nf_modules = self.run_command(
+        nf_modules = safe_exec.sh_text(
             "lsmod 2>/dev/null | grep -i 'nf\\|ipt\\|ip6\\|nft'"
         )
         if nf_modules:
@@ -806,25 +813,25 @@ class RootkitDetection:
         """Detect kprobe-based hooking."""
         results = []
 
-        kprobes = self.run_command(
+        kprobes = safe_exec.sh_text(
             "cat /sys/kernel/debug/kprobes/list 2>/dev/null | head -20"
         )
         if kprobes and kprobes.strip():
             results.append(f"Active kprobes:\n{kprobes}")
 
-        kprobe_events = self.run_command(
+        kprobe_events = safe_exec.sh_text(
             "cat /sys/kernel/debug/tracing/kprobe_events 2>/dev/null | head -20"
         )
         if kprobe_events and kprobe_events.strip():
             results.append(f"Kprobe events:\n{kprobe_events}")
 
-        fentry = self.run_command(
+        fentry = safe_exec.sh_text(
             "cat /sys/kernel/debug/tracing/set_ftrace_filter 2>/dev/null | head -10"
         )
         if fentry and fentry.strip():
             results.append(f"Ftrace filter: {fentry}")
 
-        kretprobes = self.run_command(
+        kretprobes = safe_exec.sh_text(
             "ls /sys/kernel/debug/tracing/events/kprobes/ 2>/dev/null | head -10"
         )
         if kretprobes:
@@ -841,7 +848,7 @@ class RootkitDetection:
         """Detect loaded eBPF programs."""
         results = []
 
-        bpftool_prog = self.run_command("bpftool prog show 2>/dev/null | head -40")
+        bpftool_prog = safe_exec.sh_text("bpftool prog show 2>/dev/null | head -40")
         if bpftool_prog:
             results.append(f"Loaded eBPF programs:\n{bpftool_prog}")
 
@@ -853,7 +860,7 @@ class RootkitDetection:
         if proc_bpf:
             results.append(f"BPF stats:\n{proc_bpf}")
 
-        bpf_maps = self.run_command("bpftool map show 2>/dev/null | head -20")
+        bpf_maps = safe_exec.sh_text("bpftool map show 2>/dev/null | head -20")
         if bpf_maps:
             results.append(f"BPF maps:\n{bpf_maps}")
 
@@ -864,19 +871,19 @@ class RootkitDetection:
         """Detect eBPF-based network filtering rootkits."""
         results = []
 
-        xdp_check = self.run_command("bpftool net show 2>/dev/null | head -20")
+        xdp_check = safe_exec.sh_text("bpftool net show 2>/dev/null | head -20")
         if xdp_check:
             results.append(f"BPF network attachments:\n{xdp_check}")
 
-        tc_bpf = self.run_command("tc filter show dev eth0 2>/dev/null | head -20")
+        tc_bpf = safe_exec.sh_text("tc filter show dev eth0 2>/dev/null | head -20")
         if tc_bpf:
             results.append(f"TC BPF filters:\n{tc_bpf}")
 
-        xdp_ifaces = self.run_command("ip link show 2>/dev/null | grep -B1 xdp")
+        xdp_ifaces = safe_exec.sh_text("ip link show 2>/dev/null | grep -B1 xdp")
         if xdp_ifaces:
             results.append(f"XDP attached interfaces:\n{xdp_ifaces}")
 
-        af_xdp = self.run_command("ss -xlp 2>/dev/null | head -10")
+        af_xdp = safe_exec.sh_text("ss -xlp 2>/dev/null | head -10")
         if af_xdp:
             results.append(f"AF_XDP sockets:\n{af_xdp}")
 
@@ -887,7 +894,7 @@ class RootkitDetection:
         """Detect eBPF tracing rootkits."""
         results = []
 
-        tracing_progs = self.run_command(
+        tracing_progs = safe_exec.sh_text(
             "bpftool prog show 2>/dev/null | grep -E '(tracepoint|kprobe|kretprobe|raw_tracepoint|cgroup)' | head -20"
         )
         if tracing_progs:
@@ -898,13 +905,13 @@ class RootkitDetection:
         )
         results.append(f"perf_event_paranoid: {perf_event}")
 
-        bpf_lsm = self.run_command(
+        bpf_lsm = safe_exec.sh_text(
             "bpftool feature probe 2>/dev/null | grep -i lsm"
         )
         if bpf_lsm:
             results.append(f"BPF LSM support: {bpf_lsm}")
 
-        cgroup_bpf = self.run_command(
+        cgroup_bpf = safe_exec.sh_text(
             "bpftool cgroup show 2>/dev/null | head -20"
         )
         if cgroup_bpf:
@@ -917,15 +924,15 @@ class RootkitDetection:
         """Detect BPF map abuse for data exfiltration."""
         results = []
 
-        map_list = self.run_command("bpftool map show 2>/dev/null | head -30")
+        map_list = safe_exec.sh_text("bpftool map show 2>/dev/null | head -30")
         if map_list:
             results.append(f"BPF maps:\n{map_list}")
 
-        map_details = self.run_command("bpftool map dump 2>/dev/null | head -30")
+        map_details = safe_exec.sh_text("bpftool map dump 2>/dev/null | head -30")
         if map_details:
             results.append(f"Map dump sample:\n{map_details}")
 
-        large_maps = self.run_command(
+        large_maps = safe_exec.sh_text(
             "bpftool map show 2>/dev/null | awk '$4 > 1048576 {print}'"
         )
         if large_maps:
@@ -942,17 +949,17 @@ class RootkitDetection:
         if cgroup_progs:
             results.append(f"Cgroup BPF:\n{cgroup_progs}")
 
-        cgroup_v2 = self.run_command(
+        cgroup_v2 = safe_exec.sh_text(
             "cat /proc/filesystems 2>/dev/null | grep cgroup"
         )
         if cgroup_v2:
             results.append(f"Cgroup filesystems: {cgroup_v2}")
 
-        cgroup_mount = self.run_command("mount | grep cgroup | head -10")
+        cgroup_mount = safe_exec.sh_text("mount | grep cgroup | head -10")
         if cgroup_mount:
             results.append(f"Cgroup mounts:\n{cgroup_mount}")
 
-        socket_prog = self.run_command(
+        socket_prog = safe_exec.sh_text(
             "bpftool prog show 2>/dev/null | grep -i cgroup | head -10"
         )
         if socket_prog:
@@ -969,25 +976,25 @@ class RootkitDetection:
         """Detect MBR-based bootkits."""
         results = []
 
-        mbr_check = self.run_command(
+        mbr_check = safe_exec.sh_text(
             "dd if=/dev/sda bs=512 count=1 2>/dev/null | file -"
         )
         if mbr_check:
             results.append(f"MBR file signature: {mbr_check}")
 
-        mbr_hash = self.run_command(
+        mbr_hash = safe_exec.sh_text(
             "dd if=/dev/sda bs=512 count=1 2>/dev/null | sha256sum"
         )
         if mbr_hash:
             results.append(f"MBR SHA256: {mbr_hash}")
 
-        mbr_ascii = self.run_command(
+        mbr_ascii = safe_exec.sh_text(
             "dd if=/dev/sda bs=512 count=1 2>/dev/null | xxd | head -32"
         )
         if mbr_ascii:
             results.append(f"MBR hex dump:\n{mbr_ascii}")
 
-        boot_code = self.run_command(
+        boot_code = safe_exec.sh_text(
             "dd if=/dev/sda bs=1 skip=446 count=60 2>/dev/null | xxd | head -5"
         )
         if boot_code:
@@ -1000,22 +1007,22 @@ class RootkitDetection:
         """Detect UEFI/EFI bootkits."""
         results = []
 
-        esp_check = self.run_command("ls -la /boot/efi/ 2>/dev/null | head -20")
+        esp_check = safe_exec.sh_text("ls -la /boot/efi/ 2>/dev/null | head -20")
         if esp_check:
             results.append(f"EFI System Partition:\n{esp_check}")
 
-        efivars = self.run_command(
+        efivars = safe_exec.sh_text(
             "ls /sys/firmware/efi/efivars/ 2>/dev/null | head -20"
         )
         if efivars:
             results.append(f"EFI variables:\n{efivars}")
 
-        secure_boot = self.run_command(
+        secure_boot = safe_exec.sh_text(
             "mokutil --sb-state 2>/dev/null || echo 'Secure Boot check unavailable'"
         )
         results.append(f"Secure Boot state: {secure_boot}")
 
-        efi_bins = self.run_command(
+        efi_bins = safe_exec.sh_text(
             "find /boot/efi -name '*.efi' -exec sha256sum {} \\; 2>/dev/null | head -10"
         )
         if efi_bins:
@@ -1034,7 +1041,7 @@ class RootkitDetection:
         """Detect GRUB-based boot modifications."""
         results = []
 
-        grub_cfg = self.run_command(
+        grub_cfg = safe_exec.sh_text(
             "cat /boot/grub/grub.cfg 2>/dev/null | head -40"
         )
         if grub_cfg:
@@ -1067,19 +1074,19 @@ class RootkitDetection:
         """Detect initramfs-based bootkits."""
         results = []
 
-        initramfs = self.run_command(
+        initramfs = safe_exec.sh_text(
             "lsinitramfs /boot/initrd.img-$(uname -r) 2>/dev/null | head -30"
         )
         if initramfs:
             results.append(f"Initramfs contents sample:\n{initramfs}")
 
-        initramfs_hash = self.run_command(
+        initramfs_hash = safe_exec.sh_text(
             "sha256sum /boot/initrd.img-$(uname -r) 2>/dev/null"
         )
         if initramfs_hash:
             results.append(f"Initramfs hash: {initramfs_hash}")
 
-        init_script = self.run_command(
+        init_script = safe_exec.sh_text(
             "lsinitramfs /boot/initrd.img-$(uname -r) 2>/dev/null | grep init"
         )
         if init_script:
@@ -1093,19 +1100,19 @@ class RootkitDetection:
         results = []
 
         for dev in ["/dev/sda", "/dev/sdb", "/dev/nvme0n1"]:
-            vbr_check = self.run_command(
-                f"dd if={dev} bs=512 count=1 2>/dev/null | file -"
-            )
+            vbr_check = safe_exec.run_capture(
+                [["dd", f"if={dev}", "bs=512", "count=1"], ["file", "-"]]
+            )[0]
             if vbr_check and "ERROR" not in vbr_check:
                 results.append(f"{dev} VBR: {vbr_check}")
 
-            vbr_hash = self.run_command(
-                f"dd if={dev} bs=512 count=1 2>/dev/null | sha256sum"
-            )
+            vbr_hash = safe_exec.run_capture(
+                [["dd", f"if={dev}", "bs=512", "count=1"], ["sha256sum"]]
+            )[0]
             if vbr_hash and "ERROR" not in vbr_hash:
                 results.append(f"{dev} VBR hash: {vbr_hash}")
 
-        backup_sectors = self.run_command("fdisk -l 2>/dev/null | head -20")
+        backup_sectors = safe_exec.sh_text("fdisk -l 2>/dev/null | head -20")
         if backup_sectors:
             results.append(f"Partition info:\n{backup_sectors}")
 
@@ -1134,19 +1141,19 @@ class RootkitDetection:
         if fw_ver:
             results.append(f"System manufacturer: {fw_ver}")
 
-        tpm = self.run_command(
+        tpm = safe_exec.sh_text(
             "tpm2_getcap properties-fixed 2>/dev/null | head -10"
         )
         if tpm:
             results.append(f"TPM capabilities:\n{tpm}")
 
-        intel_me = self.run_command(
+        intel_me = safe_exec.sh_text(
             "dmesg 2>/dev/null | grep -iE '(intel.me|amd.psp|management.engine)' | head -5"
         )
         if intel_me:
             results.append(f"Intel ME/AMD PSP: {intel_me}")
 
-        spi = self.run_command(
+        spi = safe_exec.sh_text(
             "ls /dev/mem 2>/dev/null && echo '/dev/mem accessible - possible SPI flash access'"
         )
         if spi:
@@ -1163,7 +1170,7 @@ class RootkitDetection:
         """Compare process lists from multiple sources to detect hidden processes."""
         results = []
 
-        ps_out = self.run_command("ps -e -o pid= 2>/dev/null | sort -n")
+        ps_out = safe_exec.sh_text("ps -e -o pid= 2>/dev/null | sort -n")
         ps_pids = set(ps_out.split()) if ps_out else set()
 
         proc_pids = set()
@@ -1242,14 +1249,14 @@ class RootkitDetection:
         """Compare network connection lists from multiple sources."""
         results = []
 
-        ss_out = self.run_command("ss -tn 2>/dev/null | tail -n +2")
+        ss_out = safe_exec.sh_text("ss -tn 2>/dev/null | tail -n +2")
         ss_conns = set()
         if ss_out:
             for line in ss_out.split("\n"):
                 if line.strip():
                     ss_conns.add(line.strip())
 
-        proc_tcp = self.run_command("cat /proc/net/tcp 2>/dev/null | tail -n +2")
+        proc_tcp = safe_exec.sh_text("cat /proc/net/tcp 2>/dev/null | tail -n +2")
         proc_conns = set()
         if proc_tcp:
             for line in proc_tcp.split("\n"):
@@ -1260,7 +1267,7 @@ class RootkitDetection:
                         remote = parts[2]
                         proc_conns.add(f"{local}:{remote}")
 
-        netstat_out = self.run_command("netstat -tn 2>/dev/null | tail -n +3")
+        netstat_out = safe_exec.sh_text("netstat -tn 2>/dev/null | tail -n +3")
         netstat_conns = set()
         if netstat_out:
             for line in netstat_out.split("\n"):
@@ -1289,7 +1296,7 @@ class RootkitDetection:
         """Compare kernel module lists from multiple sources."""
         results = []
 
-        lsmod_out = self.run_command("lsmod 2>/dev/null | tail -n +2")
+        lsmod_out = safe_exec.sh_text("lsmod 2>/dev/null | tail -n +2")
         lsmod_set = set()
         if lsmod_out:
             for line in lsmod_out.split("\n"):
@@ -1310,7 +1317,7 @@ class RootkitDetection:
         except PermissionError:
             pass
 
-        ko_files = self.run_command(
+        ko_files = safe_exec.sh_text(
             "find /lib/modules/$(uname -r) -name '*.ko' 2>/dev/null | while read f; do basename $f .ko; done"
         )
         ko_set = set()
@@ -1357,9 +1364,8 @@ class RootkitDetection:
                     getent_users.add(line.split(":")[0])
 
         compgen_out = self.run_command("compgen -u 2>/dev/null")
-        compgen_users = set()
         if compgen_out:
-            compgen_users = set(compgen_out.split("\n"))
+            _ = set(compgen_out.split("\n"))
 
         shadow_users = set()
         shadow_out = self.run_command("sudo cat /etc/shadow 2>/dev/null")
@@ -1391,8 +1397,8 @@ class RootkitDetection:
         """Compare open file lists from multiple sources."""
         results = []
 
-        lsof_out = self.run_command("lsof 2>/dev/null | tail -n +2 | wc -l")
-        fd_count = self.run_command(
+        lsof_out = safe_exec.sh_text("lsof 2>/dev/null | tail -n +2 | wc -l")
+        fd_count = safe_exec.sh_text(
             "find /proc/*/fd -type l 2>/dev/null | wc -l"
         )
 
@@ -1406,7 +1412,7 @@ class RootkitDetection:
             else:
                 results.append(f"Open file counts match: ~{lsof_n}")
 
-        deleted = self.run_command(
+        deleted = safe_exec.sh_text(
             "lsof 2>/dev/null | grep '(deleted)' | head -20"
         )
         if deleted:
@@ -1429,7 +1435,7 @@ class RootkitDetection:
         if free_out:
             results.append(f"Free output:\n{free_out}")
 
-        vmstat = self.run_command("vmstat -s 2>/dev/null | head -20")
+        vmstat = safe_exec.sh_text("vmstat -s 2>/dev/null | head -20")
         if vmstat:
             results.append(f"VM statistics:\n{vmstat}")
 
@@ -1473,7 +1479,7 @@ class RootkitDetection:
         if hidden_from_findmnt:
             results.append(f"Mounts hidden from findmnt: {hidden_from_findmnt}")
 
-        suspicious = self.run_command(
+        suspicious = safe_exec.sh_text(
             "mount | grep -E '(nodev|noexec|nosuid)' | grep -v '/proc\\|/sys\\|/dev\\|/run' | head -10"
         )
         if suspicious:
@@ -1493,7 +1499,7 @@ class RootkitDetection:
         if getent_hosts:
             results.append(f"getent hosts: {getent_hosts}")
 
-        hosts_file = self.run_command(
+        hosts_file = safe_exec.sh_text(
             "grep -v '^#' /etc/hosts 2>/dev/null | grep -v '^$'"
         )
         if hosts_file:
@@ -1503,13 +1509,13 @@ class RootkitDetection:
         if dig_result:
             results.append(f"dig localhost: {dig_result}")
 
-        resolv = self.run_command(
+        resolv = safe_exec.sh_text(
             "cat /etc/resolv.conf 2>/dev/null | grep -v '^#'"
         )
         if resolv:
             results.append(f"DNS resolvers:\n{resolv}")
 
-        nslookup = self.run_command("nslookup localhost 2>/dev/null | tail -10")
+        nslookup = safe_exec.sh_text("nslookup localhost 2>/dev/null | tail -10")
         if nslookup:
             results.append(f"nslookup localhost:\n{nslookup}")
 
@@ -1520,14 +1526,14 @@ class RootkitDetection:
         """Compare environment variables from multiple sources."""
         results = []
 
-        env_out = self.run_command("env 2>/dev/null | sort")
+        env_out = safe_exec.sh_text("env 2>/dev/null | sort")
         env_vars = set()
         if env_out:
             for line in env_out.split("\n"):
                 if "=" in line:
                     env_vars.add(line.split("=")[0])
 
-        proc_environ = self.run_command(
+        proc_environ = safe_exec.sh_text(
             "tr '\\0' '\\n' < /proc/1/environ 2>/dev/null | sort"
         )
         proc_vars = set()
@@ -1544,7 +1550,7 @@ class RootkitDetection:
         if only_in_proc:
             results.append(f"Variables only in PID 1 env: {only_in_proc}")
 
-        suspicious = self.run_command(
+        suspicious = safe_exec.sh_text(
             "env | grep -iE '(LD_PRELOAD|LD_LIBRARY_PATH|BASH_ENV|ENV|CDPATH|GLOBIGNORE|PROMPT_COMMAND|PS4)' 2>/dev/null"
         )
         if suspicious:
@@ -1562,17 +1568,17 @@ class RootkitDetection:
 
         binaries = ["/bin/ls", "/bin/cat", "/usr/bin/ssh"]
         for binary in binaries:
-            ldd_out = self.run_command(f"ldd {binary} 2>/dev/null")
+            ldd_out = self.run_command(f"ldd {safe_exec.quote(binary)} 2>/dev/null")
             if ldd_out and "not a dynamic" not in ldd_out:
                 results.append(f"Libraries for {binary}:\n{ldd_out}")
 
-        init_maps = self.run_command(
+        init_maps = safe_exec.sh_text(
             "grep '\\.so' /proc/1/maps 2>/dev/null | head -20"
         )
         if init_maps:
             results.append(f"PID 1 loaded libraries:\n{init_maps}")
 
-        suspicious_libs = self.run_command(
+        suspicious_libs = safe_exec.sh_text(
             "find / -name '*.so' -path '*/tmp/*' -o -name '*.so' -path '*/dev/shm/*' 2>/dev/null | head -10"
         )
         if suspicious_libs:
@@ -1594,7 +1600,7 @@ class RootkitDetection:
             "diamorphine": ["/lib/modules/*/diamorphine.ko"],
             "reptile": ["/lib/modules/*/reptile.ko", "/reptile"],
             "kovid": ["/lib/modules/*/kovid.ko"],
-            "suckit": ["/tmp/.sk", "/dev/.udev/.udev.tdb"],
+            "suckit": ["/tmp/.sk", "/dev/.udev/.udev.tdb"],  # nosec B108 - rootkit IOC paths to detect
             "hideLKM": ["/lib/modules/*/hideLKM.ko"],
             "enyelkm": ["/lib/modules/*/enyelkm.ko"],
             "rial": ["/lib/modules/*/rial.ko"],
@@ -1609,13 +1615,13 @@ class RootkitDetection:
                     for match in matches:
                         results.append(f"POSSIBLE ROOTKIT: {name} at {match}")
 
-        ko_files = self.run_command(
+        ko_files = safe_exec.sh_text(
             "find /lib/modules/$(uname -r) -name '*.ko' 2>/dev/null | head -20"
         )
         if ko_files:
             for ko in ko_files.split("\n"):
                 if ko.strip():
-                    ko_hash = self.run_command(f"sha256sum {ko.strip()} 2>/dev/null")
+                    ko_hash = self.run_command(f"sha256sum {safe_exec.quote(ko.strip())} 2>/dev/null")
                     if ko_hash:
                         results.append(f"Module hash: {ko_hash}")
 
@@ -1629,13 +1635,13 @@ class RootkitDetection:
         """Detect various stealth techniques used by rootkits."""
         results = []
 
-        name_check = self.run_command(
+        name_check = safe_exec.sh_text(
             "ps -eo pid,comm | awk '$2 ~ /^[[:space:]]*$/' | head -10"
         )
         if name_check:
             results.append(f"Processes with empty names:\n{name_check}")
 
-        hidepid = self.run_command("mount | grep hidepid")
+        hidepid = safe_exec.sh_text("mount | grep hidepid")
         if hidepid:
             results.append(f"hidepid mount option active: {hidepid}")
 
@@ -1644,13 +1650,13 @@ class RootkitDetection:
         )
         results.append(f"ptrace_scope: {ptrace_check}")
 
-        ld_hide = self.run_command(
+        ld_hide = safe_exec.sh_text(
             "readelf -d /bin/ls 2>/dev/null | grep -i 'NEEDED'"
         )
         if ld_hide:
             results.append(f"Binary dynamic deps (ls):\n{ld_hide}")
 
-        comm_check = self.run_command(
+        comm_check = safe_exec.sh_text(
             "for pid in $(ls /proc/ | grep '^[0-9]' | head -20); do "
             "comm=$(cat /proc/$pid/comm 2>/dev/null); "
             "cmdline=$(cat /proc/$pid/cmdline 2>/dev/null | tr '\\0' ' '); "
@@ -1667,31 +1673,31 @@ class RootkitDetection:
         """Detect network-based rootkits and backdoors."""
         results = []
 
-        reverse_shells = self.run_command(
+        reverse_shells = safe_exec.sh_text(
             "ps aux | grep -E '(/bin/sh -i|/bin/bash -i|python.*socket|perl.*socket|ruby.*socket|nc -e)' | grep -v grep"
         )
         if reverse_shells:
             results.append(f"Possible reverse shells:\n{reverse_shells}")
 
-        unusual_conns = self.run_command(
+        unusual_conns = safe_exec.sh_text(
             "ss -tnp 2>/dev/null | grep -E '(ESTABLISHED|SYN_SENT)' | head -20"
         )
         if unusual_conns:
             results.append(f"Active connections:\n{unusual_conns}")
 
-        knocking = self.run_command(
+        knocking = safe_exec.sh_text(
             "iptables -t mangle -L -n -v 2>/dev/null | head -20"
         )
         if knocking:
             results.append(f"iptables mangle (port knocking):\n{knocking}")
 
-        unusual_listen = self.run_command(
+        unusual_listen = safe_exec.sh_text(
             "ss -tlnp 2>/dev/null | grep -v -E ':(22|80|443|53) '"
         )
         if unusual_listen:
             results.append(f"Unusual listening ports:\n{unusual_listen}")
 
-        dns_tunnel = self.run_command(
+        dns_tunnel = safe_exec.sh_text(
             "ss -tnp 2>/dev/null | grep ':53 ' | head -10"
         )
         if dns_tunnel:
@@ -1704,7 +1710,7 @@ class RootkitDetection:
         """Detect container escape indicators."""
         results = []
 
-        container_check = self.run_command(
+        container_check = safe_exec.sh_text(
             "cat /proc/1/cgroup 2>/dev/null | head -10"
         )
         if container_check:
@@ -1716,19 +1722,19 @@ class RootkitDetection:
         if docker_sock:
             results.append(f"Docker socket: {docker_sock}")
 
-        privileged = self.run_command(
+        privileged = safe_exec.sh_text(
             "cat /proc/self/status 2>/dev/null | grep -i cap"
         )
         if privileged:
             results.append(f"Capabilities:\n{privileged}")
 
-        host_access = self.run_command(
+        host_access = safe_exec.sh_text(
             "ls /host 2>/dev/null && echo 'Host filesystem accessible'"
         )
         if host_access:
             results.append(host_access)
 
-        docker_proc = self.run_command(
+        docker_proc = safe_exec.sh_text(
             "ps aux 2>/dev/null | grep -i docker | grep -v grep"
         )
         if docker_proc:
@@ -1741,13 +1747,13 @@ class RootkitDetection:
         """Check all persistence mechanisms for rootkit indicators."""
         results = []
 
-        systemd_services = self.run_command(
+        systemd_services = safe_exec.sh_text(
             "systemctl list-unit-files --type=service --state=enabled 2>/dev/null | head -20"
         )
         if systemd_services:
             results.append(f"Enabled systemd services:\n{systemd_services}")
 
-        suspicious_services = self.run_command(
+        suspicious_services = safe_exec.sh_text(
             "find /etc/systemd /usr/lib/systemd ~/.config/systemd -name '*.service' "
             "-exec grep -l -E '(ExecStart.*curl|ExecStart.*wget|ExecStart.*nc|ExecStart.*bash)' {} \\; 2>/dev/null"
         )
@@ -1764,7 +1770,7 @@ class RootkitDetection:
         if modprobe_conf:
             results.append(f"Module autoload config:\n{modprobe_conf}")
 
-        udev_rules = self.run_command(
+        udev_rules = safe_exec.sh_text(
             "ls /etc/udev/rules.d/ /usr/lib/udev/rules.d/ 2>/dev/null | head -10"
         )
         if udev_rules:
@@ -1777,13 +1783,13 @@ class RootkitDetection:
         """Detect fileless rootkits operating in memory."""
         results = []
 
-        deleted_procs = self.run_command(
+        deleted_procs = safe_exec.sh_text(
             "ls -la /proc/*/exe 2>/dev/null | grep '(deleted)' | head -20"
         )
         if deleted_procs:
             results.append(f"Processes with deleted binaries:\n{deleted_procs}")
 
-        no_exe = self.run_command(
+        no_exe = safe_exec.sh_text(
             "for pid in $(ls /proc/ | grep '^[0-9]' | head -30); do "
             "if [ ! -e /proc/$pid/exe ] && [ -d /proc/$pid ]; then "
             "echo \"PID $pid: no exe\"; fi; done 2>/dev/null"
@@ -1791,19 +1797,19 @@ class RootkitDetection:
         if no_exe:
             results.append(f"Processes without exe: {no_exe}")
 
-        anon_exec = self.run_command(
+        anon_exec = safe_exec.sh_text(
             "grep 'rwx.*anon' /proc/*/maps 2>/dev/null | head -10"
         )
         if anon_exec:
             results.append(f"Anonymous executable memory:\n{anon_exec}")
 
-        memfd = self.run_command(
+        memfd = safe_exec.sh_text(
             "ls -la /proc/*/fd/ 2>/dev/null | grep memfd | head -10"
         )
         if memfd:
             results.append(f"memfd file descriptors:\n{memfd}")
 
-        jit_check = self.run_command(
+        jit_check = safe_exec.sh_text(
             "grep -r 'rwx.*jit\\|rwx.*anon' /proc/self/maps 2>/dev/null | head -5"
         )
         if jit_check:
@@ -1816,25 +1822,25 @@ class RootkitDetection:
         """Detect hardware-based rootkits."""
         results = []
 
-        pci_devices = self.run_command("lspci 2>/dev/null | head -20")
+        pci_devices = safe_exec.sh_text("lspci 2>/dev/null | head -20")
         if pci_devices:
             results.append(f"PCI devices:\n{pci_devices}")
 
-        usb_devices = self.run_command("lsusb 2>/dev/null | head -20")
+        usb_devices = safe_exec.sh_text("lsusb 2>/dev/null | head -20")
         if usb_devices:
             results.append(f"USB devices:\n{usb_devices}")
 
-        iommu = self.run_command("dmesg 2>/dev/null | grep -i iommu | head -5")
+        iommu = safe_exec.sh_text("dmesg 2>/dev/null | grep -i iommu | head -5")
         if iommu:
             results.append(f"IOMMU status:\n{iommu}")
 
-        thunderbolt = self.run_command(
+        thunderbolt = safe_exec.sh_text(
             "dmesg 2>/dev/null | grep -i thunderbolt | head -5"
         )
         if thunderbolt:
             results.append(f"Thunderbolt status:\n{thunderbolt}")
 
-        microcode = self.run_command(
+        microcode = safe_exec.sh_text(
             "grep 'microcode' /proc/cpuinfo 2>/dev/null | head -3"
         )
         if microcode:
@@ -1847,12 +1853,12 @@ class RootkitDetection:
         """Detect hypervisor-based rootkits."""
         results = []
 
-        vm_check = self.run_command(
+        vm_check = safe_exec.sh_text(
             "systemd-detect-virt 2>/dev/null || echo 'not in a VM'"
         )
         results.append(f"VM detection: {vm_check}")
 
-        hypervisor = self.run_command(
+        hypervisor = safe_exec.sh_text(
             "grep -i hypervisor /proc/cpuinfo 2>/dev/null | head -3"
         )
         if hypervisor:
@@ -1864,7 +1870,7 @@ class RootkitDetection:
         if dmi_check:
             results.append(f"System product: {dmi_check}")
 
-        virt_dmesg = self.run_command(
+        virt_dmesg = safe_exec.sh_text(
             "dmesg 2>/dev/null | grep -iE '(vmware|virtualbox|kvm|xen|hyper-v)' | head -5"
         )
         if virt_dmesg:

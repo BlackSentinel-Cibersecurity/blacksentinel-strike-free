@@ -374,7 +374,7 @@ class ScopeManager:
 
     def _import_txt(self, lines, fallback_name):
         """Parse TXT import (one target per line)."""
-        targets = [l.strip() for l in lines if l.strip() and not l.startswith("#")]
+        targets = [ln.strip() for ln in lines if ln.strip() and not ln.startswith("#")]
         if targets:
             return self.add_scope(fallback_name, targets)
         return None

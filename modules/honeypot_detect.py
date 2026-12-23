@@ -7,14 +7,13 @@ Copyright (c) 2024-2025 BlackSentinel Strike - All Rights Reserved
 """
 
 import subprocess
+from modules import safe_exec
 import socket
 import time
 import re
 import os
-import platform
 import struct
 import hashlib
-from datetime import datetime
 
 
 class HoneypotDetection:
@@ -50,9 +49,7 @@ class HoneypotDetection:
     def run_command(self, cmd, timeout=30):
         """Execute a system command and return stdout/stderr."""
         try:
-            result = subprocess.run(
-                cmd, shell=True, capture_output=True, text=True, timeout=timeout
-            )
+            result = safe_exec.completed_pipe(cmd, timeout=timeout)
             return result.stdout + result.stderr
         except subprocess.TimeoutExpired:
             return f"[TIMEOUT] Command timed out after {timeout}s: {cmd}"
@@ -65,6 +62,7 @@ class HoneypotDetection:
 
     def detect_honeypot_banner_grab(self, target, port=22):
         """Grab service banner and compare against known honeypot signatures."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             sock.settimeout(5)
@@ -80,6 +78,7 @@ class HoneypotDetection:
 
     def detect_honeypot_ssh_fingerprint(self, target, port=22):
         """Use ssh-keyscan to fingerprint the SSH service."""
+        target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(
             f"ssh-keyscan -p {port} {target} 2>/dev/null", timeout=15
         )
@@ -95,6 +94,7 @@ class HoneypotDetection:
 
     def detect_honeypot_nmap_service(self, target, port=22):
         """Run nmap service version scan to detect honeypot service fingerprints."""
+        target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(
             f"nmap -sV -p {port} --version-intensity 5 {target} 2>/dev/null", timeout=60
         )
@@ -106,8 +106,9 @@ class HoneypotDetection:
 
     def detect_honeypot_ttl_analysis(self, target):
         """Analyze TTL values - honeypots often use abnormal TTL values."""
+        target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(f"ping -c 3 {target}", timeout=10)
-        ttl_match = re.search(r"time[=<](\d+\.?\d*)\s*ms", output)
+        _ = re.search(r"time[=<](\d+\.?\d*)\s*ms", output)
         ttl_lines = re.findall(r"ttl=(\d+)", output, re.IGNORECASE)
         if ttl_lines:
             ttl = int(ttl_lines[0])
@@ -120,21 +121,24 @@ class HoneypotDetection:
 
     def detect_honeypot_port_unusual(self, target, ports=None):
         """Check if services are running on unusual ports typical of honeypots."""
+        target = safe_exec.validate_arg(target, field="target")
         if ports is None:
             ports = self.KNOWN_HONEYPOT_PORTS
         found = []
         for port in ports:
-            output = self.run_command(
-                f"nc -z -w 2 {target} {port} 2>&1 && echo OPEN", timeout=5
-            )
-            if "OPEN" in output:
+            try:
+                sock = socket.create_connection((target, int(port)), timeout=2)
+                sock.close()
                 found.append(port)
+            except OSError:
+                pass
         if found:
             return f"[SUSPICIOUS] Honeypot-common ports open: {found}"
         return "[INFO] No honeypot-common ports detected open"
 
     def detect_honeypot_tcp_window_size(self, target, port=22):
         """Analyze TCP window size - honeypots sometimes use default window sizes."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             sock.settimeout(5)
@@ -144,7 +148,7 @@ class HoneypotDetection:
             if len(syn_ack) >= 14:
                 tcp_header = syn_ack[14:]
                 if len(tcp_header) >= 14:
-                    flags = struct.unpack("!H", tcp_header[12:14])[0]
+                    _ = struct.unpack("!H", tcp_header[12:14])[0]
                     window = struct.unpack("!H", tcp_header[6:8])[0]
                     if window == 0:
                         return "[SUSPICIOUS] TCP window size is 0 - possible honeypot"
@@ -157,7 +161,8 @@ class HoneypotDetection:
 
     def detect_honeypot_honeyd(self, target):
         """Detect honeyd-based honeypots by checking for virtual host behavior."""
-        output = self.run_command(f"ping -c 1 -W 2 {target}", timeout=5)
+        target = safe_exec.validate_arg(target, field="target")
+        _ = self.run_command(f"ping -c 1 -W 2 {target}", timeout=5)
         arp_output = self.run_command(f"arp -n {target}", timeout=5)
         if "no entry" in arp_output.lower() or "incomplete" in arp_output.lower():
             return "[SUSPICIOUS] ARP entry incomplete - possible virtual honeyd host"
@@ -171,10 +176,12 @@ class HoneypotDetection:
 
     def detect_honeypot_ssl_cert(self, target, port=443):
         """Check SSL certificate for honeypot indicators."""
-        output = self.run_command(
-            f"echo | openssl s_client -connect {target}:{port} 2>/dev/null | openssl x509 -noout -text 2>/dev/null",
+        target = safe_exec.validate_arg(target, field="target")
+        output = safe_exec.run_capture(
+            [["openssl", "s_client", "-connect", f"{target}:{port}"],
+             ["openssl", "x509", "-noout", "-text"]],
             timeout=15,
-        )
+        )[0]
         honeypot_indicators = ["honeypot", "cowrie", "kippo", "fake", "test", "demo"]
         for ind in honeypot_indicators:
             if ind.lower() in output.lower():
@@ -185,6 +192,7 @@ class HoneypotDetection:
 
     def detect_honeypot_response_delay(self, target, port=22):
         """Measure response time - some honeypots add artificial delays."""
+        target = safe_exec.validate_arg(target, field="target")
         delays = []
         for _ in range(5):
             start = time.time()
@@ -209,10 +217,12 @@ class HoneypotDetection:
 
     def detect_honeypot_ftp_anon(self, target, port=21):
         """Check for FTP anonymous access - common honeypot trap."""
-        output = self.run_command(
-            f"echo -e 'USER anonymous\\r\\nPASS anonymous@\\r\\nQUIT\\r' | nc -w 5 {target} {port} 2>&1",
+        target = safe_exec.validate_arg(target, field="target")
+        output = safe_exec.run_capture(
+            [["printf", "USER anonymous\\r\\nPASS anonymous@\\r\\nQUIT\\r"],
+             ["nc", "-w", "5", f"{target}", f"{port}"]],
             timeout=10,
-        )
+        )[0]
         if "230" in output and ("anonymous" in output.lower() or "logged in" in output.lower()):
             return f"[SUSPICIOUS] FTP anonymous login accepted - possible honeypot:\n{output[:300]}"
         return f"[INFO] FTP anonymous check: {output[:300]}"
@@ -223,6 +233,7 @@ class HoneypotDetection:
 
     def detect_honeypot_whois(self, target):
         """Check WHOIS data for known honeypot hosting providers."""
+        target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(f"whois {target} 2>/dev/null", timeout=20)
         honeypot_keywords = [
             "honeypot", "deception", "trap", "decoy", "canary",
@@ -235,6 +246,7 @@ class HoneypotDetection:
 
     def detect_honeypot_dns_reverse(self, target):
         """Reverse DNS lookup - honeypots sometimes have PTR records with 'honeypot'."""
+        target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(f"dig -x {target} +short 2>/dev/null", timeout=10)
         if not output.strip():
             return "[INFO] No PTR record found"
@@ -246,6 +258,7 @@ class HoneypotDetection:
 
     def detect_honeypot_shodan(self, target, api_key=""):
         """Query Shodan for known honeypot tags on the target."""
+        target = safe_exec.validate_arg(target, field="target")
         if not api_key:
             api_key = os.environ.get("SHODAN_API_KEY", "")
         if not api_key:
@@ -262,6 +275,7 @@ class HoneypotDetection:
 
     def detect_honeypot_geolocation(self, target):
         """Check geolocation - honeypots are sometimes in unusual datacenter locations."""
+        target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(
             f'curl -s "http://ip-api.com/json/{target}" 2>/dev/null', timeout=10
         )
@@ -282,11 +296,12 @@ class HoneypotDetection:
 
     def detect_honeypot_os_fingerprint(self, target, port=22):
         """Use nmap OS fingerprinting - honeypots often report fake OS data."""
+        target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(
             f"nmap -O --osscan-guess {target} 2>/dev/null", timeout=60
         )
         if "OS details" in output:
-            os_line = [l for l in output.split("\n") if "OS details" in l or "Running:" in l]
+            os_line = [ln for ln in output.split("\n") if "OS details" in ln or "Running:" in ln]
             if os_line:
                 return f"[INFO] OS fingerprint: {os_line[0].strip()}"
         if "No OS" in output or "Unable" in output:
@@ -295,6 +310,7 @@ class HoneypotDetection:
 
     def detect_honeypot_tcp_ip_fingerprint(self, target, port=22):
         """Analyze TCP/IP stack behavior for honeypot emulation artifacts."""
+        target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(
             f"nmap -O -p {port} --fuzzy {target} 2>/dev/null", timeout=30
         )
@@ -311,6 +327,7 @@ class HoneypotDetection:
 
     def detect_honeypot_service_consistency(self, target, ports=None):
         """Check if services across multiple ports are consistent - honeypots often reuse banners."""
+        target = safe_exec.validate_arg(target, field="target")
         if ports is None:
             ports = [21, 22, 23, 25, 80, 443, 8080]
         banners = {}
@@ -327,7 +344,8 @@ class HoneypotDetection:
         banner_hashes = {}
         for port, banner in banners.items():
             if banner:
-                h = hashlib.md5(banner.encode()).hexdigest()[:8]
+                # usedforsecurity=False: banner fingerprint for grouping, not security
+                h = hashlib.md5(banner.encode(), usedforsecurity=False).hexdigest()[:8]
                 if h not in banner_hashes:
                     banner_hashes[h] = []
                 banner_hashes[h].append(port)
@@ -338,6 +356,7 @@ class HoneypotDetection:
 
     def detect_honeypot_web_technology(self, target, port=80):
         """Check web technology fingerprints for honeypot indicators."""
+        target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(
             f"curl -sI http://{target}:{port}/ 2>/dev/null", timeout=10
         )
@@ -357,8 +376,10 @@ class HoneypotDetection:
 
     def detect_honeypot_open_files(self, target):
         """Check if /proc or sysfs files reveal honeypot emulators."""
+        target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(
-            f"ssh {target} 'cat /proc/version 2>/dev/null; uname -a 2>/dev/null'", timeout=10
+            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", target,
+             "cat /proc/version 2>/dev/null; uname -a 2>/dev/null"], timeout=10
         )
         emulator_signs = ["qemu", "virtualbox", "vmware", "xen", "docker", "lxc", "container"]
         for sign in emulator_signs:
@@ -368,6 +389,7 @@ class HoneypotDetection:
 
     def detect_honeypot_network_latency(self, target):
         """Analyze network latency patterns - some honeypots show unusual jitter patterns."""
+        target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(f"ping -c 20 -i 0.2 {target}", timeout=15)
         times = re.findall(r"time[=<](\d+\.?\d*)\s*ms", output)
         if len(times) < 5:
@@ -386,6 +408,7 @@ class HoneypotDetection:
 
     def test_anti_detection_evasion(self, target, port=22):
         """Test if the target detects and responds to scan evasion techniques."""
+        target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(
             f"nmap -f -D RND:5 -p {port} {target} 2>/dev/null", timeout=60
         )
@@ -395,6 +418,7 @@ class HoneypotDetection:
 
     def test_rate_limiting(self, target, port=22):
         """Test rate limiting behavior - honeypots often rate-limit differently."""
+        target = safe_exec.validate_arg(target, field="target")
         times = []
         for i in range(10):
             start = time.time()
@@ -415,9 +439,10 @@ class HoneypotDetection:
 
     def test_honeypot_detection_depth(self, target, port=22):
         """Deep service interaction to trigger honeypot behavior."""
-        output = self.run_command(
-            f"echo 'test' | nc -w 3 {target} {port} 2>&1", timeout=8
-        )
+        target = safe_exec.validate_arg(target, field="target")
+        output = safe_exec.run_capture(
+            [["printf", "test\\n"], ["nc", "-w", "3", f"{target}", f"{port}"]], timeout=8
+        )[0]
         interaction_indicators = [
             "login", "password", "username", "welcome",
             "command", "shell", "session",
@@ -429,6 +454,7 @@ class HoneypotDetection:
 
     def test_honeypot_resource_usage(self, target, port=22):
         """Monitor resource usage during scan to detect sandboxed honeypots."""
+        target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(
             f"nmap -sS -p {port} --top-ports 1 {target} 2>/dev/null", timeout=30
         )
@@ -440,6 +466,7 @@ class HoneypotDetection:
 
     def test_honeypot_file_system(self, target):
         """Probe file system characteristics to detect emulated environments."""
+        target = safe_exec.validate_arg(target, field="target")
         try:
             sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             sock.settimeout(5)
@@ -448,7 +475,7 @@ class HoneypotDetection:
             sock.close()
             if "SSH-2.0" in banner:
                 output = self.run_command(
-                    f'ssh {target} "ls /etc/ 2>/dev/null | head -20"', timeout=10
+                    ["ssh", f"{target}", "ls /etc/ 2>/dev/null | head -20"], timeout=10
                 )
                 if output.strip():
                     honeypot_files = ["cowrie", "kippo", "dionaea", "honeyd", "conpot"]
@@ -463,8 +490,10 @@ class HoneypotDetection:
 
     def test_honeypot_memory_artifacts(self, target):
         """Check for memory artifacts of honeypot processes."""
+        target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(
-            f"ssh {target} 'ps aux 2>/dev/null | grep -iE \"cowrie|kippo|dionaea|honeyd|conpot|snort|tcpdump\"'",
+            ["ssh", f"{target}",
+             'ps aux 2>/dev/null | grep -iE "cowrie|kippo|dionaea|honeyd|conpot|snort|tcpdump"'],
             timeout=10,
         )
         honeypot_procs = ["cowrie", "kippo", "dionaea", "honeyd", "conpot", "snort", "tcpdump"]
@@ -475,8 +504,10 @@ class HoneypotDetection:
 
     def test_honeypot_network_interfaces(self, target):
         """Check network interfaces for virtual adapters common in honeypots."""
+        target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(
-            f"ssh {target} 'ip link show 2>/dev/null || ifconfig 2>/dev/null'", timeout=10
+            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", target,
+             "ip link show 2>/dev/null || ifconfig 2>/dev/null"], timeout=10
         )
         virtual_ifs = ["virbr", "br-", "docker", "veth", "tun", "tap", "dummy"]
         found = [v for v in virtual_ifs if v.lower() in output.lower()]
@@ -486,8 +517,10 @@ class HoneypotDetection:
 
     def test_honeypot_kernel_modules(self, target):
         """Check loaded kernel modules for honeypot-related tools."""
+        target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(
-            f"ssh {target} 'lsmod 2>/dev/null | grep -iE \"honeypot|cowrie|kippo|snort|tcpdump|nfq|queue\"'",
+            ["ssh", f"{target}",
+             'lsmod 2>/dev/null | grep -iE "honeypot|cowrie|kippo|snort|tcpdump|nfq|queue"'],
             timeout=10,
         )
         honeypot_modules = ["honeypot", "cowrie", "kippo", "snort", "nfq", "queue"]
@@ -498,6 +531,7 @@ class HoneypotDetection:
 
     def test_honeypot_time_consistency(self, target, port=22):
         """Check system time consistency - honeypots may have incorrect time sync."""
+        target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(f"ssh {target} 'date +%s 2>/dev/null'", timeout=10)
         try:
             remote_time = int(output.strip())
@@ -511,9 +545,8 @@ class HoneypotDetection:
 
     def test_honeypot_hardware_info(self, target):
         """Check hardware info for VM/honeypot indicators."""
-        output = self.run_command(
-            f"ssh {target} 'cat /proc/cpuinfo 2>/dev/null | head -20'", timeout=10
-        )
+        target = safe_exec.validate_arg(target, field="target")
+        output = safe_exec.run_or(["ssh", f"{target}", "cat /proc/cpuinfo 2>/dev/null | head -20"], timeout=10)
         vm_hardware = ["qemu", "kvm", "virtualbox", "vmware", "xen", "hyper-v", "bhyve"]
         found = [h for h in vm_hardware if h.lower() in output.lower()]
         if found:
@@ -526,6 +559,7 @@ class HoneypotDetection:
 
     def evade_honeypot_speed_control(self, target, port=22, delay=2.0):
         """Slow down interaction to avoid triggering time-based honeypot detection."""
+        target = safe_exec.validate_arg(target, field="target")
         results = []
         for i in range(5):
             start = time.time()
@@ -533,17 +567,18 @@ class HoneypotDetection:
                 sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
                 sock.settimeout(5)
                 sock.connect((target, int(port)))
-                data = sock.recv(1024)
+                sock.recv(1024)
                 sock.close()
                 elapsed = time.time() - start
-                results.append(f"Connection {i+1}: {elapsed:.3f}s")
+                results.append(f"Connection {i + 1}: {elapsed:.3f}s")
             except Exception as e:
-                results.append(f"Connection {i+1}: FAILED ({e})")
+                results.append(f"Connection {i + 1}: FAILED ({e})")
             time.sleep(delay)
-        return f"[INFO] Speed control evasion test:\n" + "\n".join(results)
+        return "[INFO] Speed control evasion test:\n" + "\n".join(results)
 
     def evade_honeypot_random_source(self, target, port=22):
         """Use randomized source ports to evade honeypot correlation."""
+        target = safe_exec.validate_arg(target, field="target")
         results = []
         for i in range(5):
             src_port = 1024 + (i * 1000)
@@ -551,10 +586,11 @@ class HoneypotDetection:
                 f"nc -s 0.0.0.0 -p {src_port} -w 2 {target} {port} 2>&1", timeout=5
             )
             results.append(f"Source port {src_port}: {output[:100]}")
-        return f"[INFO] Random source port test:\n" + "\n".join(results)
+        return "[INFO] Random source port test:\n" + "\n".join(results)
 
     def evade_honeypot_fragmentation(self, target, port=22):
         """Use packet fragmentation to evade signature-based honeypot detection."""
+        target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(
             f"nmap -f -p {port} {target} 2>/dev/null", timeout=30
         )
@@ -562,6 +598,7 @@ class HoneypotDetection:
 
     def evade_honeypot_decoy_scan(self, target, port=22, decoys=None):
         """Use decoy IPs to mask scan origin from honeypot monitoring."""
+        target = safe_exec.validate_arg(target, field="target")
         if decoys is None:
             decoys = "192.168.1.1,10.0.0.1,172.16.0.1"
         output = self.run_command(
@@ -571,6 +608,7 @@ class HoneypotDetection:
 
     def evade_honeypot_idle_scan(self, target, port=22):
         """Perform idle/zombie scan to avoid direct interaction with honeypot."""
+        target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(
             f"nmap -sI {target} -p {port} 2>/dev/null", timeout=30
         )
@@ -578,6 +616,7 @@ class HoneypotDetection:
 
     def evade_honeypot_source_port(self, target, port=22, src_port=53):
         """Use trusted source port (53/DNS) to bypass honeypot filters."""
+        target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(
             f"nmap --source-port {src_port} -p {port} {target} 2>/dev/null", timeout=30
         )
@@ -585,6 +624,7 @@ class HoneypotDetection:
 
     def evade_honeypot_mac_spoof(self, target, port=22):
         """Test if MAC address spoofing affects honeypot behavior."""
+        target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(
             f"nmap --spoof-mac 0 -p {port} {target} 2>/dev/null", timeout=30
         )
@@ -592,6 +632,7 @@ class HoneypotDetection:
 
     def evade_honeypot_timing(self, target, port=22):
         """Use aggressive timing to overwhelm honeypot analysis."""
+        target = safe_exec.validate_arg(target, field="target")
         results = []
         start = time.time()
         for i in range(20):
@@ -600,14 +641,15 @@ class HoneypotDetection:
                 sock.settimeout(1)
                 sock.connect((target, int(port)))
                 sock.close()
-                results.append(f"{i+1}: OK")
-            except Exception as e:
-                results.append(f"{i+1}: FAIL")
+                results.append(f"{i + 1}: OK")
+            except Exception:
+                results.append(f"{i + 1}: FAIL")
         elapsed = time.time() - start
         return f"[INFO] Timing evasion ({elapsed:.3f}s total):\n" + "\n".join(results[:10])
 
     def evade_honeypot_ttl_manipulation(self, target, port=22):
         """Use manipulated TTL values to confuse honeypot fingerprinting."""
+        target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(
             f"nmap --ttl 64 -p {port} {target} 2>/dev/null", timeout=30
         )
@@ -615,6 +657,7 @@ class HoneypotDetection:
 
     def evade_honeypot_data_poison(self, target, port=22):
         """Send crafted data to confuse honeypot session tracking."""
+        target = safe_exec.validate_arg(target, field="target")
         poison_data = b"\x00\x01\x02\x03" * 100
         try:
             sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -633,6 +676,7 @@ class HoneypotDetection:
 
     def evade_honeypot_udp_scan(self, target, port=53):
         """Use UDP scanning which many honeypots poorly emulate."""
+        target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(
             f"nmap -sU -p {port} {target} 2>/dev/null", timeout=30
         )
@@ -640,6 +684,7 @@ class HoneypotDetection:
 
     def evade_honeypot_null_scan(self, target, port=22):
         """Perform NULL scan to evade stateful honeypot firewalls."""
+        target = safe_exec.validate_arg(target, field="target")
         output = self.run_command(
             f"nmap -sN -p {port} {target} 2>/dev/null", timeout=30
         )
@@ -651,6 +696,7 @@ class HoneypotDetection:
 
     def analyze_honeypot_probability(self, target):
         """Run multiple checks and compute honeypot probability score."""
+        target = safe_exec.validate_arg(target, field="target")
         score = 0
         findings = []
 
@@ -696,6 +742,7 @@ class HoneypotDetection:
 
     def detect_honeypot_comprehensive(self, target):
         """Run all passive checks and compile a comprehensive report."""
+        target = safe_exec.validate_arg(target, field="target")
         report = ["═══ COMPREHENSIVE HONEYPOT DETECTION REPORT ═══\n"]
         report.append(f"Target: {target}\n")
 
@@ -725,6 +772,7 @@ class HoneypotDetection:
 
     def detect_honeypot_network_scan(self, target):
         """Perform a network scan specifically tailored for honeypot detection."""
+        target = safe_exec.validate_arg(target, field="target")
         results = ["═══ NETWORK HONEYPOT SCAN ═══\n"]
 
         nmap_output = self.run_command(
@@ -743,6 +791,7 @@ class HoneypotDetection:
 
     def detect_honeypot_active_probe(self, target, port=22):
         """Active probing with multiple interaction levels."""
+        target = safe_exec.validate_arg(target, field="target")
         results = ["═══ ACTIVE HONEYPOT PROBE ═══\n"]
 
         banner = self.detect_honeypot_banner_grab(target, port)
@@ -764,6 +813,7 @@ class HoneypotDetection:
 
     def detect_honeypot_evasion_suite(self, target, port=22):
         """Run all evasion techniques and report results."""
+        target = safe_exec.validate_arg(target, field="target")
         results = ["═══ HONEYPOT EVASION SUITE ═══\n"]
 
         frag = self.evade_honeypot_fragmentation(target, port)
@@ -782,6 +832,7 @@ class HoneypotDetection:
 
     def detect_honeypot_ssh_deep(self, target, port=22):
         """Deep SSH protocol analysis for honeypot detection."""
+        target = safe_exec.validate_arg(target, field="target")
         results = ["═══ DEEP SSH HONEYPOT ANALYSIS ═══\n"]
 
         keyscan = self.detect_honeypot_ssh_fingerprint(target, port)
@@ -803,6 +854,7 @@ class HoneypotDetection:
 
     def detect_honeypot_web_deep(self, target, port=80):
         """Deep web service honeypot analysis."""
+        target = safe_exec.validate_arg(target, field="target")
         results = ["═══ DEEP WEB HONEYPOT ANALYSIS ═══\n"]
 
         tech = self.detect_honeypot_web_technology(target, port)
@@ -811,17 +863,13 @@ class HoneypotDetection:
         ssl_cert = self.detect_honeypot_ssl_cert(target, 443)
         results.append(f"SSL cert: {ssl_cert}\n")
 
-        output = self.run_command(
-            f"curl -s http://{target}:{port}/robots.txt 2>/dev/null | head -20", timeout=10
-        )
+        output = safe_exec.run_lines(["curl", "-s", f"http://{target}:{port}/robots.txt"], head=20, timeout=10)
         if "honeypot" in output.lower() or "trap" in output.lower():
             results.append(f"[SUSPICIOUS] robots.txt contains trap reference:\n{output[:200]}\n")
         else:
             results.append(f"robots.txt: {output[:200]}\n")
 
-        output2 = self.run_command(
-            f"curl -s http://{target}:{port}/.env 2>/dev/null | head -10", timeout=10
-        )
+        output2 = safe_exec.run_lines(["curl", "-s", f"http://{target}:{port}/.env"], head=10, timeout=10)
         if output2.strip() and "error" not in output2.lower():
             results.append(f"[SUSPICIOUS] .env file accessible (honeypot trap):\n{output2[:200]}\n")
         else:
@@ -831,6 +879,7 @@ class HoneypotDetection:
 
     def detect_honeypot_full_assessment(self, target):
         """Complete honeypot assessment combining all techniques."""
+        target = safe_exec.validate_arg(target, field="target")
         results = ["╔══════════════════════════════════════════════╗"]
         results.append("║  FULL HONEYPOT ASSESSMENT - BlackSentinel    ║")
         results.append("╚══════════════════════════════════════════════╝\n")

@@ -6,6 +6,7 @@
 """
 
 import subprocess
+from modules import safe_exec
 import threading
 import os
 import time
@@ -49,13 +50,7 @@ class WirelessModule:
     def run_command(self, cmd, timeout=30):
         """Execute a shell command and return stdout."""
         try:
-            result = subprocess.run(
-                cmd,
-                shell=True,
-                capture_output=True,
-                text=True,
-                timeout=timeout,
-            )
+            result = safe_exec.completed_pipe(cmd, timeout=timeout)
             return result.stdout
         except subprocess.TimeoutExpired:
             self.log(f"Command timed out: {cmd}", "warning")
@@ -178,8 +173,8 @@ class WirelessModule:
         time.sleep(15)
 
         cap_file = f"{prefix}-01.cap"
-        self.run_command(f"killall airodump-ng 2>/dev/null")
-        self.run_command(f"killall aireplay-ng 2>/dev/null")
+        self.run_command("killall airodump-ng 2>/dev/null")
+        self.run_command("killall aireplay-ng 2>/dev/null")
 
         success = os.path.isfile(cap_file)
         self.results["wpa_handshake"] = {
@@ -267,9 +262,7 @@ class WirelessModule:
             time.sleep(5)
             if not self.is_running:
                 break
-            test = self.run_command(
-                f"aircrack-ng {crack_file} 2>/dev/null | grep 'KEY FOUND'", timeout=10
-            )
+            test = safe_exec.run_lines(["aircrack-ng", f"{crack_file}"], contains='KEY FOUND', timeout=10)
             if test and "KEY FOUND" in test:
                 crack_result = test
                 break
@@ -303,6 +296,7 @@ class WirelessModule:
 
     def wps_attack(self, target):
         """WPS Pixie-Dust offline brute-force attack via reaver / pixiewps."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Starting WPS Pixie-Dust attack on {target}", "warning")
         self.is_running = True
         pixie_cmd = (
@@ -341,6 +335,7 @@ class WirelessModule:
 
     def wps_pin_bruteforce(self, target):
         """WPS PIN brute force attack using reaver."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Starting WPS PIN brute force on {target}", "warning")
         self.is_running = True
         cmd = (
@@ -383,6 +378,7 @@ class WirelessModule:
         Uses hcxdumptool for capture and hashcat for cracking.
         Falls back to hcxpcapngtool + hashcat if needed.
         """
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Starting PMKID attack on {target}", "warning")
         self.is_running = True
         pcap = self._tmp("pmkid.pcap")
@@ -533,6 +529,7 @@ class WirelessModule:
         Uses sdptool, bluetoothctl, or spooftooph depending on
         what is available.
         """
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Starting Bluetooth pairing attack on {target}", "warning")
         self.is_running = True
         results = {}
@@ -544,7 +541,7 @@ class WirelessModule:
         obex_out = self.run_command(obex_cmd, timeout=15)
         results["obex_attempt"] = obex_out
 
-        crack_cmd = f"btscanner -i hci0 -n 2>&1"
+        crack_cmd = "btscanner -i hci0 -n 2>&1"
         bt_out = self.run_command(crack_cmd, timeout=15)
         results["btscanner"] = bt_out
 
@@ -767,6 +764,7 @@ class WirelessModule:
 
         Sends a burst of Dot11 probe-request frames to *target*.
         """
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Injecting {count} packets toward {target}", "warning")
         self.is_running = True
         injected = 0
@@ -804,6 +802,7 @@ class WirelessModule:
         Uses fragmentation attack to obtain PRGA, then cracks the
         WEP key with aircrack-ng.
         """
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"Starting fragmentation attack on {target}", "warning")
         self.is_running = True
         prga_file = self._tmp("frag.xor")

@@ -263,17 +263,17 @@ The pentesting has been completed successfully. It is recommended to follow the 
         <p>Date: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</p>
         <p>Author: BlackSentinel Strike</p>
     </div>
-    
+
     <div class="section">
         <h2>Executive Summary</h2>
         <p>This report documents the findings of the pentesting performed.</p>
     </div>
-    
+
     <div class="section">
         <h2>Findings</h2>
         <p>Scan and exploitation data...</p>
     </div>
-    
+
     <div class="section">
         <h2>Recommendations</h2>
         <ul>
@@ -282,7 +282,7 @@ The pentesting has been completed successfully. It is recommended to follow the 
             <li>Review configurations</li>
         </ul>
     </div>
-    
+
     <div class="section">
         <h2>Conclusion</h2>
         <p>The pentesting has been completed successfully.</p>
@@ -536,7 +536,8 @@ The pentesting has been completed successfully. It is recommended to follow the 
                 successful.append({"name": name, "details": result})
             else:
                 failed.append({"name": name, "details": result})
-        return {"successful": successful, "failed": failed, "success_rate": f"{len(successful)}/{len(successful)+len(failed)}"}
+        return {"successful": successful, "failed": failed,
+                "success_rate": f"{len(successful)}/{len(successful) + len(failed)}"}
 
     def _section_credentials(self, data):
         creds = data.get("credentials", [])
@@ -596,55 +597,117 @@ The pentesting has been completed successfully. It is recommended to follow the 
     def _pci_dss_mapping(self, data):
         controls = []
         creds = data.get("credentials", [])
-        web = data.get("web", {})
+        data.get("web", {})
         vulns = data.get("vulnerabilities", {})
 
-        controls.append({"id": "PCI-DSS 1.1", "control": "Firewall configuration", "status": "Non-Compliant" if data.get("network", {}).get("hosts_found", 0) > 0 else "Unknown", "evidence": "Network scan results show active hosts"})
-        controls.append({"id": "PCI-DSS 2.1", "control": "Change vendor-supplied defaults", "status": "Partial", "evidence": "Default credentials may be in use"})
-        controls.append({"id": "PCI-DSS 6.1", "control": "Identify vulnerabilities", "status": "Non-Compliant" if isinstance(vulns, dict) and vulns.get("critical", 0) > 0 else "Partial", "evidence": "Vulnerability scan performed"})
-        controls.append({"id": "PCI-DSS 8.1", "control": "Authentication mechanisms", "status": "Non-Compliant" if len(creds) > 0 else "Partial", "evidence": f"{len(creds)} credentials found"})
-        controls.append({"id": "PCI-DSS 11.2", "control": "Vulnerability scanning", "status": "Compliant", "evidence": "Automated scanning completed"})
+        controls.append({"id": "PCI-DSS 1.1",
+                         "control": "Firewall configuration",
+                         "status": "Non-Compliant" if data.get("network",
+                                                               {}).get("hosts_found",
+                                                                       0) > 0 else "Unknown",
+                         "evidence": "Network scan results show active hosts"})
+        controls.append({"id": "PCI-DSS 2.1", "control": "Change vendor-supplied defaults",
+                        "status": "Partial", "evidence": "Default credentials may be in use"})
+        controls.append({"id": "PCI-DSS 6.1",
+                         "control": "Identify vulnerabilities",
+                         "status": "Non-Compliant" if isinstance(vulns,
+                                                                 dict) and vulns.get("critical",
+                                                                                     0) > 0 else "Partial",
+                         "evidence": "Vulnerability scan performed"})
+        controls.append({"id": "PCI-DSS 8.1",
+                         "control": "Authentication mechanisms",
+                         "status": "Non-Compliant" if len(creds) > 0 else "Partial",
+                         "evidence": f"{len(creds)} credentials found"})
+        controls.append({"id": "PCI-DSS 11.2", "control": "Vulnerability scanning",
+                        "status": "Compliant", "evidence": "Automated scanning completed"})
 
-        return {"controls": controls, "remediation": ["Implement network segmentation", "Enforce strong authentication", "Patch critical vulnerabilities"]}
+        return {
+            "controls": controls,
+            "remediation": [
+                "Implement network segmentation",
+                "Enforce strong authentication",
+                "Patch critical vulnerabilities"]}
 
     def _hipaa_mapping(self, data):
         controls = []
         creds = data.get("credentials", [])
-        controls.append({"id": "HIPAA 164.312(a)", "control": "Access Control", "status": "Non-Compliant" if len(creds) > 0 else "Partial", "evidence": f"{len(creds)} unauthorized access instances"})
-        controls.append({"id": "HIPAA 164.312(e)", "control": "Transmission Security", "status": "Partial", "evidence": "Encryption status requires review"})
-        controls.append({"id": "HIPAA 164.308(a)(5)", "control": "Security Awareness Training", "status": "Unknown", "evidence": "Social engineering not assessed"})
-        controls.append({"id": "HIPAA 164.312(b)", "control": "Audit Controls", "status": "Partial", "evidence": "Logging status requires verification"})
+        controls.append({"id": "HIPAA 164.312(a)",
+                         "control": "Access Control",
+                         "status": "Non-Compliant" if len(creds) > 0 else "Partial",
+                         "evidence": f"{len(creds)} unauthorized access instances"})
+        controls.append({"id": "HIPAA 164.312(e)", "control": "Transmission Security",
+                        "status": "Partial", "evidence": "Encryption status requires review"})
+        controls.append({"id": "HIPAA 164.308(a)(5)", "control": "Security Awareness Training",
+                        "status": "Unknown", "evidence": "Social engineering not assessed"})
+        controls.append({"id": "HIPAA 164.312(b)", "control": "Audit Controls",
+                        "status": "Partial", "evidence": "Logging status requires verification"})
 
-        return {"controls": controls, "remediation": ["Implement role-based access control", "Enable encryption at rest and in transit", "Enable comprehensive audit logging"]}
+        return {
+            "controls": controls,
+            "remediation": [
+                "Implement role-based access control",
+                "Enable encryption at rest and in transit",
+                "Enable comprehensive audit logging"]}
 
     def _nist_mapping(self, data):
         controls = []
-        controls.append({"id": "NIST PR.AC-1", "control": "Identity Management", "status": "Partial", "evidence": "Credential management review needed"})
-        controls.append({"id": "NIST PR.AC-7", "control": "Unsuccessful Login Attempts", "status": "Unknown", "evidence": "Brute force testing performed"})
-        controls.append({"id": "NIST PR.DS-1", "control": "Data at Rest Protection", "status": "Unknown", "evidence": "Data encryption status unknown"})
-        controls.append({"id": "NIST PR.IP-2", "control": "Security Architecture", "status": "Partial", "evidence": "Network topology mapped"})
-        controls.append({"id": "NIST DE.CM-1", "control": "Network Monitoring", "status": "Partial", "evidence": "IDS/IPS effectiveness requires testing"})
+        controls.append({"id": "NIST PR.AC-1", "control": "Identity Management",
+                        "status": "Partial", "evidence": "Credential management review needed"})
+        controls.append({"id": "NIST PR.AC-7", "control": "Unsuccessful Login Attempts",
+                        "status": "Unknown", "evidence": "Brute force testing performed"})
+        controls.append({"id": "NIST PR.DS-1", "control": "Data at Rest Protection",
+                        "status": "Unknown", "evidence": "Data encryption status unknown"})
+        controls.append({"id": "NIST PR.IP-2", "control": "Security Architecture",
+                        "status": "Partial", "evidence": "Network topology mapped"})
+        controls.append({"id": "NIST DE.CM-1", "control": "Network Monitoring",
+                        "status": "Partial", "evidence": "IDS/IPS effectiveness requires testing"})
 
-        return {"controls": controls, "remediation": ["Strengthen identity management", "Implement data loss prevention", "Enhance network monitoring"]}
+        return {
+            "controls": controls,
+            "remediation": [
+                "Strengthen identity management",
+                "Implement data loss prevention",
+                "Enhance network monitoring"]}
 
     def _iso27001_mapping(self, data):
         controls = []
-        controls.append({"id": "ISO A.9.1", "control": "Access Control Policy", "status": "Non-Compliant" if data.get("credentials") else "Partial", "evidence": "Authentication controls require strengthening"})
-        controls.append({"id": "ISO A.12.6", "control": "Technical Vulnerability Management", "status": "Partial", "evidence": "Vulnerability management process in place"})
-        controls.append({"id": "ISO A.13.1", "control": "Network Security Management", "status": "Partial", "evidence": "Network controls require review"})
-        controls.append({"id": "ISO A.14.2", "control": "Secure Development", "status": "Unknown", "evidence": "Application security requires testing"})
+        controls.append({"id": "ISO A.9.1",
+                         "control": "Access Control Policy",
+                         "status": "Non-Compliant" if data.get("credentials") else "Partial",
+                         "evidence": "Authentication controls require strengthening"})
+        controls.append({"id": "ISO A.12.6", "control": "Technical Vulnerability Management",
+                        "status": "Partial", "evidence": "Vulnerability management process in place"})
+        controls.append({"id": "ISO A.13.1", "control": "Network Security Management",
+                        "status": "Partial", "evidence": "Network controls require review"})
+        controls.append({"id": "ISO A.14.2", "control": "Secure Development",
+                        "status": "Unknown", "evidence": "Application security requires testing"})
 
-        return {"controls": controls, "remediation": ["Implement formal access control policy", "Establish vulnerability management program", "Review network security architecture"]}
+        return {
+            "controls": controls,
+            "remediation": [
+                "Implement formal access control policy",
+                "Establish vulnerability management program",
+                "Review network security architecture"]}
 
     def _soc2_mapping(self, data):
         controls = []
-        controls.append({"id": "CC6.1", "control": "Logical Access Controls", "status": "Partial", "evidence": "Access control mechanisms identified"})
-        controls.append({"id": "CC6.6", "control": "External Threats", "status": "Partial", "evidence": "External attack vectors mapped"})
-        controls.append({"id": "CC7.1", "control": "Vulnerability Management", "status": "Partial", "evidence": "Vulnerability scanning completed"})
-        controls.append({"id": "CC8.1", "control": "Change Management", "status": "Unknown", "evidence": "Change management review needed"})
-        controls.append({"id": "A1.2", "control": "Environmental Protections", "status": "Unknown", "evidence": "Environmental controls not assessed"})
+        controls.append({"id": "CC6.1", "control": "Logical Access Controls",
+                        "status": "Partial", "evidence": "Access control mechanisms identified"})
+        controls.append({"id": "CC6.6", "control": "External Threats",
+                        "status": "Partial", "evidence": "External attack vectors mapped"})
+        controls.append({"id": "CC7.1", "control": "Vulnerability Management",
+                        "status": "Partial", "evidence": "Vulnerability scanning completed"})
+        controls.append({"id": "CC8.1", "control": "Change Management",
+                        "status": "Unknown", "evidence": "Change management review needed"})
+        controls.append({"id": "A1.2", "control": "Environmental Protections",
+                        "status": "Unknown", "evidence": "Environmental controls not assessed"})
 
-        return {"controls": controls, "remediation": ["Strengthen logical access controls", "Implement continuous monitoring", "Establish formal change management"]}
+        return {
+            "controls": controls,
+            "remediation": [
+                "Strengthen logical access controls",
+                "Implement continuous monitoring",
+                "Establish formal change management"]}
 
     # ═══════════════════════════════════════════════════════════
     #  NEW METHOD 4: CVSS Calculator
@@ -669,7 +732,8 @@ The pentesting has been completed successfully. It is recommended to follow the 
             integ = vuln_data.get("integrity", "LOW").upper()
             avail = vuln_data.get("availability", "LOW").upper()
 
-            isc_base = 1 - ((1 - impact_map.get(conf, 0.22)) * (1 - impact_map.get(integ, 0.22)) * (1 - impact_map.get(avail, 0.22)))
+            isc_base = 1 - ((1 - impact_map.get(conf, 0.22)) * (1 - impact_map.get(integ, 0.22))
+                            * (1 - impact_map.get(avail, 0.22)))
 
             if scope == "CHANGED":
                 pr_factor = pr_map_base.get(pr, 0.85)
@@ -747,7 +811,23 @@ The pentesting has been completed successfully. It is recommended to follow the 
 
             likelihood_map = {"Rare": 0, "Unlikely": 1, "Possible": 2, "Likely": 3, "Certain": 4}
             impact_map = {"Negligible": 0, "Minor": 1, "Moderate": 2, "Major": 3, "Critical": 4}
-            severity_levels = {0: "low", 1: "low", 2: "medium", 3: "medium", 4: "high", 5: "high", 6: "high", 7: "critical", 8: "critical", 9: "critical", 10: "critical", 11: "critical", 12: "critical", 13: "critical", 14: "critical", 15: "critical"}
+            severity_levels = {
+                0: "low",
+                1: "low",
+                2: "medium",
+                3: "medium",
+                4: "high",
+                5: "high",
+                6: "high",
+                7: "critical",
+                8: "critical",
+                9: "critical",
+                10: "critical",
+                11: "critical",
+                12: "critical",
+                13: "critical",
+                14: "critical",
+                15: "critical"}
 
             for f in findings if isinstance(findings, list) else []:
                 likelihood = f.get("likelihood", "Possible")
@@ -805,14 +885,15 @@ The pentesting has been completed successfully. It is recommended to follow the 
             for f in findings_list:
                 severity = f.get("severity", "medium").lower()
                 item = {
-                    "name": f.get("name", f.get("vulnerability", "Unknown")),
-                    "description": f.get("description", ""),
-                    "severity": severity,
-                    "affected_systems": f.get("affected_systems", []),
-                    "steps": f.get("remediation_steps", ["Identify root cause", "Apply patch or fix", "Test in staging", "Deploy to production"]),
-                    "estimated_effort": f.get("effort", "Medium"),
-                    "references": f.get("references", [])
-                }
+                    "name": f.get(
+                        "name", f.get(
+                            "vulnerability", "Unknown")), "description": f.get(
+                        "description", ""), "severity": severity, "affected_systems": f.get(
+                        "affected_systems", []), "steps": f.get(
+                        "remediation_steps", [
+                            "Identify root cause", "Apply patch or fix", "Test in staging", "Deploy to production"]), "estimated_effort": f.get(
+                                "effort", "Medium"), "references": f.get(
+                                    "references", [])}
 
                 if severity in ("critical", "high"):
                     plan["phases"]["immediate_0_48h"].append(item)
@@ -986,13 +1067,14 @@ The pentesting has been completed successfully. It is recommended to follow the 
                 title_para.alignment = WD_ALIGN_PARAGRAPH.CENTER
 
                 doc.add_paragraph(f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-                doc.add_paragraph(f"Author: BlackSentinel Strike v4.0")
+                doc.add_paragraph("Author: BlackSentinel Strike v4.0")
                 doc.add_page_break()
 
                 doc.add_heading("Executive Summary", level=1)
                 risk = report_data.get("risk_rating", {})
                 doc.add_paragraph(f"Overall Risk: {risk.get('overall', 'N/A')}")
-                doc.add_paragraph(f"Critical: {risk.get('critical', 0)}, High: {risk.get('high', 0)}, Medium: {risk.get('medium', 0)}, Low: {risk.get('low', 0)}")
+                doc.add_paragraph(
+                    f"Critical: {risk.get('critical', 0)}, High: {risk.get('high', 0)}, Medium: {risk.get('medium', 0)}, Low: {risk.get('low', 0)}")
 
                 if "key_findings" in report_data:
                     doc.add_heading("Key Findings", level=2)
@@ -1035,17 +1117,22 @@ The pentesting has been completed successfully. It is recommended to follow the 
             events = []
 
             if scan_results.get("recon"):
-                events.append({"phase": "Reconnaissance", "time": "T+0h", "event": "DNS enumeration started", "details": scan_results["recon"].get("dns", {})})
-                events.append({"phase": "Reconnaissance", "time": "T+0.5h", "event": "WHOIS lookup completed", "details": {}})
-                events.append({"phase": "Reconnaissance", "time": "T+1h", "event": "Subdomain enumeration", "details": {"count": len(scan_results["recon"].get("dns", {}).get("subdomains", []))}})
+                events.append({"phase": "Reconnaissance", "time": "T+0h",
+                              "event": "DNS enumeration started", "details": scan_results["recon"].get("dns", {})})
+                events.append({"phase": "Reconnaissance", "time": "T+0.5h",
+                              "event": "WHOIS lookup completed", "details": {}})
+                events.append({"phase": "Reconnaissance", "time": "T+1h", "event": "Subdomain enumeration",
+                              "details": {"count": len(scan_results["recon"].get("dns", {}).get("subdomains", []))}})
 
             if scan_results.get("network") or scan_results.get("ports"):
                 events.append({"phase": "Scanning", "time": "T+1.5h", "event": "Port scan initiated", "details": {}})
                 events.append({"phase": "Scanning", "time": "T+2h", "event": "Service detection", "details": {}})
 
             if scan_results.get("web"):
-                events.append({"phase": "Enumeration", "time": "T+2.5h", "event": "Web directory brute-force", "details": {}})
-                events.append({"phase": "Enumeration", "time": "T+3h", "event": "Technology fingerprinting", "details": {}})
+                events.append({"phase": "Enumeration", "time": "T+2.5h",
+                              "event": "Web directory brute-force", "details": {}})
+                events.append({"phase": "Enumeration", "time": "T+3h",
+                              "event": "Technology fingerprinting", "details": {}})
 
             if scan_results.get("exploits"):
                 for name, result in scan_results["exploits"].items():
@@ -1110,7 +1197,7 @@ The pentesting has been completed successfully. It is recommended to follow the 
                     diagram["nodes"].append({
                         "id": host_id,
                         "type": "host",
-                        "label": f"Host {i+1}",
+                        "label": f"Host {i + 1}",
                         "ip": host_ip
                     })
                     diagram["edges"].append({"source": "attacker", "target": host_id, "type": "network"})
@@ -1121,8 +1208,8 @@ The pentesting has been completed successfully. It is recommended to follow the 
                     diagram["nodes"].append({
                         "id": host_id,
                         "type": "host",
-                        "label": f"Host {i+1}",
-                        "ip": f"10.0.0.{i+1}"
+                        "label": f"Host {i + 1}",
+                        "ip": f"10.0.0.{i + 1}"
                     })
                     diagram["edges"].append({"source": "attacker", "target": host_id, "type": "network"})
 
@@ -1194,11 +1281,13 @@ The pentesting has been completed successfully. It is recommended to follow the 
 
             if isinstance(baseline.get("vulnerabilities"), dict):
                 for sev in baseline["vulnerabilities"]:
-                    for v in baseline["vulnerabilities"][sev] if isinstance(baseline["vulnerabilities"][sev], list) else []:
+                    for v in baseline["vulnerabilities"][sev] if isinstance(
+                            baseline["vulnerabilities"][sev], list) else []:
                         baseline_vulns.add(str(v))
             if isinstance(current.get("vulnerabilities"), dict):
                 for sev in current["vulnerabilities"]:
-                    for v in current["vulnerabilities"][sev] if isinstance(current["vulnerabilities"][sev], list) else []:
+                    for v in current["vulnerabilities"][sev] if isinstance(
+                            current["vulnerabilities"][sev], list) else []:
                         current_vulns.add(str(v))
 
             comparison["new_findings"] = list(current_vulns - baseline_vulns)
@@ -1212,7 +1301,8 @@ The pentesting has been completed successfully. It is recommended to follow the 
 
     def _compare_counts(self, baseline_val, current_val, label):
         diff = current_val - baseline_val
-        return {"baseline": baseline_val, "current": current_val, "difference": diff, "direction": "increased" if diff > 0 else "decreased" if diff < 0 else "unchanged"}
+        return {"baseline": baseline_val, "current": current_val, "difference": diff,
+                "direction": "increased" if diff > 0 else "decreased" if diff < 0 else "unchanged"}
 
     def _compare_vulns(self, baseline, current):
         result = {}
@@ -1306,7 +1396,13 @@ The pentesting has been completed successfully. It is recommended to follow the 
                 "vulnerabilities": []
             }
 
-            findings_list = findings if isinstance(findings, list) else findings.get("findings", []) if isinstance(findings, dict) else []
+            findings_list = findings if isinstance(
+                findings,
+                list) else findings.get(
+                "findings",
+                []) if isinstance(
+                findings,
+                dict) else []
 
             for i, f in enumerate(findings_list, 1):
                 vuln_id = f.get("id", f"VULN-{i:04d}")
@@ -1358,7 +1454,9 @@ The pentesting has been completed successfully. It is recommended to follow the 
 
             if not smtp_user:
                 self.log("SMTP credentials not configured", "warning")
-                return {"success": False, "error": "SMTP not configured. Set SMTP_SERVER, SMTP_USER, SMTP_PASS environment variables."}
+                return {
+                    "success": False,
+                    "error": "SMTP not configured. Set SMTP_SERVER, SMTP_USER, SMTP_PASS environment variables."}
 
             msg = MIMEMultipart()
             msg["From"] = smtp_user
@@ -1475,8 +1573,15 @@ BlackSentinel Team
             report["sections"]["timeline"] = self.generate_timeline(self.report_data).get("data", {})
             report["sections"]["network_topology"] = self.generate_network_diagram(self.report_data).get("data", {})
             report["sections"]["vulnerability_db"] = self.generate_vulnerability_db(
-                report["sections"]["technical_findings"].get("sections", {}).get("exploitation", {}).get("successful", [])
-            ).get("data", {})
+                report["sections"]["technical_findings"].get(
+                    "sections",
+                    {}).get(
+                    "exploitation",
+                    {}).get(
+                    "successful",
+                    [])).get(
+                "data",
+                {})
 
             creds = self.report_data.get("credentials", [])
             findings_for_matrix = []

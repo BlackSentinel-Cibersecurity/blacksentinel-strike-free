@@ -7,12 +7,9 @@ Copyright (c) 2024-2025 BlackSentinel Strike - All Rights Reserved
 """
 
 import subprocess
+from modules import safe_exec
 import json
-import re
-import os
-import tempfile
 import threading
-from datetime import datetime
 
 
 class CloudAttack:
@@ -30,13 +27,7 @@ class CloudAttack:
 
     def run_command(self, cmd, timeout=30):
         try:
-            result = subprocess.run(
-                cmd,
-                shell=True,
-                capture_output=True,
-                text=True,
-                timeout=timeout,
-            )
+            result = safe_exec.completed_pipe(cmd, timeout=timeout)
             return result.stdout + result.stderr
         except subprocess.TimeoutExpired:
             self.log(f"Command timed out after {timeout}s", "warning")
@@ -51,6 +42,7 @@ class CloudAttack:
 
     def aws_enum_users(self, target):
         """Enumerate IAM users via AWS CLI."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[AWS] Enumerating IAM users on {target}", "info")
         try:
             output = self.run_command("aws iam list-users --output json", timeout=60)
@@ -69,6 +61,7 @@ class CloudAttack:
 
     def aws_enum_roles(self, target):
         """Enumerate IAM roles."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[AWS] Enumerating IAM roles on {target}", "info")
         try:
             output = self.run_command("aws iam list-roles --output json", timeout=60)
@@ -87,6 +80,7 @@ class CloudAttack:
 
     def aws_enum_policies(self, target):
         """Enumerate IAM policies including attached and unattached."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[AWS] Enumerating IAM policies on {target}", "info")
         try:
             output = self.run_command("aws iam list-policies --scope Local --output json", timeout=60)
@@ -150,6 +144,7 @@ class CloudAttack:
 
     def aws_enum_lambda_functions(self, target):
         """Enumerate Lambda functions."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[AWS] Enumerating Lambda functions on {target}", "info")
         try:
             output = self.run_command("aws lambda list-functions --output json", timeout=60)
@@ -169,6 +164,7 @@ class CloudAttack:
 
     def aws_enum_rds_instances(self, target):
         """Enumerate RDS instances."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[AWS] Enumerating RDS instances on {target}", "info")
         try:
             output = self.run_command(
@@ -191,6 +187,7 @@ class CloudAttack:
 
     def aws_enum_security_groups(self, target):
         """Enumerate security groups with open ports."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[AWS] Enumerating security groups on {target}", "info")
         try:
             output = self.run_command(
@@ -218,6 +215,7 @@ class CloudAttack:
 
     def aws_enum_subnets(self, target):
         """Enumerate VPC subnets."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[AWS] Enumerating subnets on {target}", "info")
         try:
             output = self.run_command(
@@ -239,6 +237,7 @@ class CloudAttack:
 
     def aws_enum_route_tables(self, target):
         """Enumerate route tables."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[AWS] Enumerating route tables on {target}", "info")
         try:
             output = self.run_command(
@@ -264,6 +263,7 @@ class CloudAttack:
 
     def aws_enum_vpcs(self, target):
         """Enumerate VPCs."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[AWS] Enumerating VPCs on {target}", "info")
         try:
             output = self.run_command("aws ec2 describe-vpcs --output json", timeout=60)
@@ -287,6 +287,7 @@ class CloudAttack:
 
     def aws_enum_iam_policies_attached(self, target):
         """Enumerate policies attached to a specific user."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[AWS] Enumerating attached policies for {target}", "info")
         try:
             output = self.run_command(
@@ -308,6 +309,7 @@ class CloudAttack:
 
     def aws_enum_access_keys(self, target):
         """Enumerate access keys for an IAM user."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[AWS] Enumerating access keys for user {target}", "info")
         try:
             output = self.run_command(
@@ -330,6 +332,7 @@ class CloudAttack:
 
     def aws_enum_cloudtrail(self, target):
         """Enumerate CloudTrail trails."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[AWS] Enumerating CloudTrail trails on {target}", "info")
         try:
             output = self.run_command(
@@ -372,6 +375,7 @@ class CloudAttack:
 
     def aws_enum_sqs_queues(self, target):
         """Enumerate SQS queues."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[AWS] Enumerating SQS queues on {target}", "info")
         try:
             output = self.run_command(
@@ -390,6 +394,7 @@ class CloudAttack:
 
     def aws_enum_sns_topics(self, target):
         """Enumerate SNS topics."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[AWS] Enumerating SNS topics on {target}", "info")
         try:
             output = self.run_command(
@@ -408,6 +413,7 @@ class CloudAttack:
 
     def aws_pacu_enum(self, target):
         """Run Pacu for comprehensive AWS enumeration."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[AWS] Running Pacu enumeration module on {target}", "info")
         try:
             output = self.run_command(
@@ -424,6 +430,7 @@ class CloudAttack:
 
     def aws_pacu_privesc(self, target):
         """Run Pacu for privilege escalation paths."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[AWS] Running Pacu privesc module on {target}", "info")
         try:
             output = self.run_command(
@@ -440,6 +447,7 @@ class CloudAttack:
 
     def aws_pacu_lateral_movement(self, target):
         """Run Pacu for lateral movement discovery."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[AWS] Running Pacu lateral movement module on {target}", "info")
         try:
             output = self.run_command(
@@ -456,6 +464,7 @@ class CloudAttack:
 
     def aws_check_public_access(self, target):
         """Check for publicly accessible resources."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[AWS] Checking public access on {target}", "info")
         try:
             lines = []
@@ -468,7 +477,7 @@ class CloudAttack:
                     )
                     if acl and "AllUsers" in acl:
                         lines.append(f"[PUBLIC S3] {bucket} - ACL contains AllUsers")
-            sg_output = self.run_command(
+            sg_output = safe_exec.sh_text(
                 "aws ec2 describe-security-groups --query 'SecurityGroups[?IpPermissions[?IpRanges[?CidrIp==`0.0.0.0/0`]]].{GroupId:GroupId,GroupName:GroupName}' --output json",
                 timeout=30,
             )
@@ -489,6 +498,7 @@ class CloudAttack:
 
     def azure_enum_users(self, target):
         """Enumerate Azure AD users."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[Azure] Enumerating users on {target}", "info")
         try:
             output = self.run_command(
@@ -511,6 +521,7 @@ class CloudAttack:
 
     def azure_enum_groups(self, target):
         """Enumerate Azure AD groups."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[Azure] Enumerating groups on {target}", "info")
         try:
             output = self.run_command("az ad group list --output json", timeout=60)
@@ -531,6 +542,7 @@ class CloudAttack:
 
     def azure_enum_subscriptions(self, target):
         """Enumerate Azure subscriptions."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[Azure] Enumerating subscriptions on {target}", "info")
         try:
             output = self.run_command("az account list --output json", timeout=60)
@@ -551,6 +563,7 @@ class CloudAttack:
 
     def azure_enum_vms(self, target):
         """Enumerate Azure VMs across subscriptions."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[Azure] Enumerating VMs on {target}", "info")
         try:
             output = self.run_command(
@@ -574,6 +587,7 @@ class CloudAttack:
 
     def azure_enum_storage_accounts(self, target):
         """Enumerate storage accounts."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[Azure] Enumerating storage accounts on {target}", "info")
         try:
             output = self.run_command(
@@ -597,6 +611,7 @@ class CloudAttack:
 
     def azure_enum_nsgs(self, target):
         """Enumerate Network Security Groups."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[Azure] Enumerating NSGs on {target}", "info")
         try:
             output = self.run_command(
@@ -625,6 +640,7 @@ class CloudAttack:
 
     def azure_enum_key_vaults(self, target):
         """Enumerate Key Vaults."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[Azure] Enumerating Key Vaults on {target}", "info")
         try:
             output = self.run_command(
@@ -647,6 +663,7 @@ class CloudAttack:
 
     def azure_enum_app_registrations(self, target):
         """Enumerate App Registrations."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[Azure] Enumerating App Registrations on {target}", "info")
         try:
             output = self.run_command(
@@ -669,6 +686,7 @@ class CloudAttack:
 
     def azure_enum_service_principals(self, target):
         """Enumerate service principals."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[Azure] Enumerating service principals on {target}", "info")
         try:
             output = self.run_command(
@@ -691,6 +709,7 @@ class CloudAttack:
 
     def azure_enum_resource_groups(self, target):
         """Enumerate resource groups."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[Azure] Enumerating resource groups on {target}", "info")
         try:
             output = self.run_command(
@@ -713,6 +732,7 @@ class CloudAttack:
 
     def azure_enum_aks_clusters(self, target):
         """Enumerate AKS clusters."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[Azure] Enumerating AKS clusters on {target}", "info")
         try:
             output = self.run_command(
@@ -736,6 +756,7 @@ class CloudAttack:
 
     def azure_enum_functions(self, target):
         """Enumerate Azure Functions."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[Azure] Enumerating Functions on {target}", "info")
         try:
             output = self.run_command(
@@ -758,6 +779,7 @@ class CloudAttack:
 
     def azure_enum_cosmosdb(self, target):
         """Enumerate Cosmos DB accounts."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[Azure] Enumerating Cosmos DB on {target}", "info")
         try:
             output = self.run_command(
@@ -780,6 +802,7 @@ class CloudAttack:
 
     def azure_enum_managed_disks(self, target):
         """Enumerate managed disks."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[Azure] Enumerating managed disks on {target}", "info")
         try:
             output = self.run_command(
@@ -803,6 +826,7 @@ class CloudAttack:
 
     def azure_enum_virtual_networks(self, target):
         """Enumerate virtual networks."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[Azure] Enumerating VNets on {target}", "info")
         try:
             output = self.run_command(
@@ -826,6 +850,7 @@ class CloudAttack:
 
     def azure_enum_public_ips(self, target):
         """Enumerate public IP addresses."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[Azure] Enumerating public IPs on {target}", "info")
         try:
             output = self.run_command(
@@ -848,6 +873,7 @@ class CloudAttack:
 
     def azure_enum_role_assignments(self, target):
         """Enumerate role assignments."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[Azure] Enumerating role assignments on {target}", "info")
         try:
             output = self.run_command(
@@ -870,6 +896,7 @@ class CloudAttack:
 
     def azure_enum_databases(self, target):
         """Enumerate SQL databases."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[Azure] Enumerating SQL databases on {target}", "info")
         try:
             output = self.run_command(
@@ -893,6 +920,7 @@ class CloudAttack:
 
     def azure_enum_container_registries(self, target):
         """Enumerate container registries."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[Azure] Enumerating container registries on {target}", "info")
         try:
             output = self.run_command(
@@ -919,6 +947,7 @@ class CloudAttack:
 
     def gcp_enum_projects(self, target):
         """Enumerate GCP projects."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[GCP] Enumerating projects on {target}", "info")
         try:
             output = self.run_command(
@@ -942,6 +971,7 @@ class CloudAttack:
 
     def gcp_enum_instances(self, target):
         """Enumerate GCE instances across zones."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[GCP] Enumerating GCE instances on {target}", "info")
         try:
             output = self.run_command(
@@ -965,12 +995,13 @@ class CloudAttack:
 
     def gcp_enum_buckets(self, target):
         """Enumerate GCS buckets."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[GCP] Enumerating GCS buckets on {target}", "info")
         try:
             output = self.run_command("gsutil ls -p {} -L".format(target), timeout=60)
             if output:
                 lines = output.strip().split("\n")
-                buckets = [l for l in lines if l.startswith("gs://")]
+                buckets = [ln for ln in lines if ln.startswith("gs://")]
                 result_lines = []
                 for b in buckets:
                     result_lines.append(f"Bucket: {b}")
@@ -982,6 +1013,7 @@ class CloudAttack:
 
     def gcp_enum_iam_bindings(self, target):
         """Enumerate IAM bindings for a project."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[GCP] Enumerating IAM bindings on {target}", "info")
         try:
             output = self.run_command(
@@ -1004,6 +1036,7 @@ class CloudAttack:
 
     def gcp_enum_service_accounts(self, target):
         """Enumerate service accounts."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[GCP] Enumerating service accounts on {target}", "info")
         try:
             output = self.run_command(
@@ -1027,6 +1060,7 @@ class CloudAttack:
 
     def gcp_enum_firewall_rules(self, target):
         """Enumerate firewall rules."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[GCP] Enumerating firewall rules on {target}", "info")
         try:
             output = self.run_command(
@@ -1055,6 +1089,7 @@ class CloudAttack:
 
     def gcp_enum_networks(self, target):
         """Enumerate VPC networks."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[GCP] Enumerating VPC networks on {target}", "info")
         try:
             output = self.run_command(
@@ -1077,6 +1112,7 @@ class CloudAttack:
 
     def gcp_enum_subnets(self, target):
         """Enumerate subnets."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[GCP] Enumerating subnets on {target}", "info")
         try:
             output = self.run_command(
@@ -1100,10 +1136,11 @@ class CloudAttack:
 
     def gcp_enum_cloud_sql(self, target):
         """Enumerate Cloud SQL instances."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[GCP] Enumerating Cloud SQL on {target}", "info")
         try:
             output = self.run_command(
-                f"gcloud sql instances list --format=json", timeout=60
+                "gcloud sql instances list --format=json", timeout=60
             )
             if output:
                 instances = json.loads(output)
@@ -1123,10 +1160,11 @@ class CloudAttack:
 
     def gcp_enum_gke_clusters(self, target):
         """Enumerate GKE clusters."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[GCP] Enumerating GKE clusters on {target}", "info")
         try:
             output = self.run_command(
-                f"gcloud container clusters list --format=json", timeout=60
+                "gcloud container clusters list --format=json", timeout=60
             )
             if output:
                 clusters = json.loads(output)
@@ -1146,6 +1184,7 @@ class CloudAttack:
 
     def gcp_enum_cloud_functions(self, target):
         """Enumerate Cloud Functions."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[GCP] Enumerating Cloud Functions on {target}", "info")
         try:
             output = self.run_command(
@@ -1169,6 +1208,7 @@ class CloudAttack:
 
     def gcp_enum_pubsub(self, target):
         """Enumerate Pub/Sub topics."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[GCP] Enumerating Pub/Sub topics on {target}", "info")
         try:
             output = self.run_command(
@@ -1187,6 +1227,7 @@ class CloudAttack:
 
     def gcp_enum_cloud_run(self, target):
         """Enumerate Cloud Run services."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[GCP] Enumerating Cloud Run on {target}", "info")
         try:
             output = self.run_command(
@@ -1209,6 +1250,7 @@ class CloudAttack:
 
     def gcp_enum_cloud_build(self, target):
         """Enumerate Cloud Build triggers."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[GCP] Enumerating Cloud Build on {target}", "info")
         try:
             output = self.run_command(
@@ -1231,6 +1273,7 @@ class CloudAttack:
 
     def gcp_enum_bigquery(self, target):
         """Enumerate BigQuery datasets."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[GCP] Enumerating BigQuery datasets on {target}", "info")
         try:
             output = self.run_command(
@@ -1253,12 +1296,13 @@ class CloudAttack:
 
     def gcp_enum_cloud_storage_iam(self, target):
         """Check IAM policies on GCS buckets."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[GCP] Checking GCS bucket IAM on {target}", "info")
         try:
             output = self.run_command("gsutil ls -p {} -b".format(target), timeout=30)
             if not output:
                 return "No buckets found"
-            buckets = [l.strip().rstrip("/") for l in output.strip().split("\n") if l.startswith("gs://")]
+            buckets = [ln.strip().rstrip("/") for ln in output.strip().split("\n") if ln.startswith("gs://")]
             result_lines = []
             for bucket in buckets:
                 iam = self.run_command(
@@ -1274,6 +1318,7 @@ class CloudAttack:
 
     def gcp_enum_cloud_endpoints(self, target):
         """Enumerate Cloud Endpoints services."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[GCP] Enumerating Cloud Endpoints on {target}", "info")
         try:
             output = self.run_command(
@@ -1297,6 +1342,7 @@ class CloudAttack:
 
     def gcp_enum_compute_addresses(self, target):
         """Enumerate static IP addresses."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[GCP] Enumerating static IPs on {target}", "info")
         try:
             output = self.run_command(
@@ -1320,6 +1366,7 @@ class CloudAttack:
 
     def gcp_enum_logging_sinks(self, target):
         """Enumerate logging sinks."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[GCP] Enumerating logging sinks on {target}", "info")
         try:
             output = self.run_command(
@@ -1343,6 +1390,7 @@ class CloudAttack:
 
     def gcp_enum_secret_manager(self, target):
         """Enumerate Secret Manager secrets."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[GCP] Enumerating secrets on {target}", "info")
         try:
             output = self.run_command(
@@ -1365,6 +1413,7 @@ class CloudAttack:
 
     def gcp_enum_artifact_registry(self, target):
         """Enumerate Artifact Registry repositories."""
+        target = safe_exec.validate_arg(target, field="target")
         self.log(f"[GCP] Enumerating Artifact Registry on {target}", "info")
         try:
             output = self.run_command(

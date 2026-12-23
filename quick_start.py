@@ -4,7 +4,7 @@ BLACKSENTINEL STRIKE - Quick Start Launcher
 Copyright (c) 2024-2025 BlackSentinel Strike - All Rights Reserved
 """
 
-import subprocess
+from modules import safe_exec
 import sys
 import os
 import shutil
@@ -60,17 +60,16 @@ def install_missing(packages, label):
     if not packages:
         return
 
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print(f"  INSTALLING MISSING {label}")
-    print(f"{'='*60}")
+    print(f"{'=' * 60}")
 
     for package, install_cmd in packages:
         print(f"\n[*] Installing {package}...")
-        try:
-            subprocess.run(install_cmd, shell=True, check=True,
-                         capture_output=True, text=True)
+        cp = safe_exec.completed(install_cmd)
+        if cp.returncode == 0:
             print(f"  [OK] {package} installed successfully")
-        except subprocess.CalledProcessError as e:
+        else:
             print(f"  [!] Failed to install {package}")
             print(f"      Manual install: {install_cmd}")
 
@@ -134,9 +133,9 @@ def main():
     check_root()
 
     # Launch application
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print("        LAUNCHING BLACKSENTINEL STRIKE")
-    print(f"{'='*60}\n")
+    print(f"{'=' * 60}\n")
 
     try:
         from app import App

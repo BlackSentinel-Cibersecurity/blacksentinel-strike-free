@@ -3,6 +3,7 @@
 import customtkinter as ctk
 import threading
 import subprocess
+from modules import safe_exec
 import platform
 import datetime
 import socket
@@ -48,16 +49,16 @@ ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("dark-blue")
 
 # ---------- palette ----------
-C_BLACKS = ["#000000","#050505","#0a0a0a","#0f0f0f","#141414","#1a1a1a"]
-C_ORANGES = ["#1a0d00","#331a00","#663300","#cc6600","#e67300","#ff8c00"]
-C_TXT    = ["#ffffff","#cccccc","#aaaaaa","#888888","#666666","#444444"]
-C_GREEN  = "#00cc44"
+C_BLACKS = ["#000000", "#050505", "#0a0a0a", "#0f0f0f", "#141414", "#1a1a1a"]
+C_ORANGES = ["#1a0d00", "#331a00", "#663300", "#cc6600", "#e67300", "#ff8c00"]
+C_TXT = ["#ffffff", "#cccccc", "#aaaaaa", "#888888", "#666666", "#444444"]
+C_GREEN = "#00cc44"
 C_ORANGE = "#ff8c00"
 C_BORDER = "#1e1e1e"
-C_BG     = "#080808"
-C_CARD   = "#111111"
+C_BG = "#080808"
+C_CARD = "#111111"
 C_SIDEBAR = "#0c0c0c"
-C_HOVER  = "#1c1c1c"
+C_HOVER = "#1c1c1c"
 
 # ---------- helpers ----------
 _log_queue: queue.Queue = queue.Queue()
@@ -82,15 +83,17 @@ def _find_wordlist():
 
 _DEFAULT_WORDLIST = _find_wordlist()
 
+
 def _ts():
     return datetime.datetime.now().strftime("%H:%M:%S")
+
 
 def _run_cmd(cmd, label, out_box=None, save_path=None):
     """Run a shell command, stream output to queue, optionally save to file."""
     full_out = []
     try:
-        p = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE,
-                             stderr=subprocess.STDOUT, text=True)
+        p = safe_exec.popen(cmd, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True)
         for line in iter(p.stdout.readline, ""):
             if line:
                 full_out.append(line)
@@ -105,6 +108,7 @@ def _run_cmd(cmd, label, out_box=None, save_path=None):
                 f.writelines(full_out)
         except Exception:
             pass
+
 
 class App(ctk.CTk):
     def __init__(self):
@@ -155,9 +159,9 @@ class App(ctk.CTk):
         """Restore sidebar and console after vault unlock."""
         for key, btn in self._nav_btns.items():
             btn.configure(state="normal")
-            if key in ("mitre","malware","rootkit","honeypot","cloud","container",
-                       "ad_attack","wireless_adv","web_adv","net_adv","forensic_adv",
-                       "social_adv","post_adv","recon_adv"):
+            if key in ("mitre", "malware", "rootkit", "honeypot", "cloud", "container",
+                       "ad_attack", "wireless_adv", "web_adv", "net_adv", "forensic_adv",
+                       "social_adv", "post_adv", "recon_adv"):
                 btn.configure(text_color="#ff8c00")
             else:
                 btn.configure(text_color="#888888")
@@ -207,16 +211,16 @@ class App(ctk.CTk):
         # nav buttons
         self._nav_btns = {}
         modules = [
-            ("dashboard",     "Dashboard"),
-            ("war exploit",   "War Exploit"),
-            ("netscan",       "Network Scan"),
-            ("portscan",      "Port Scanner"),
-            ("webexploit",    "Web Explorer"),
-            ("exploits",      "Exploits"),
-            ("postexploit",   "Post-Exploit"),
-            ("password",      "Password"),
-            ("reports",       "Reports"),
-            ("settings",      "Settings"),
+            ("dashboard", "Dashboard"),
+            ("war exploit", "War Exploit"),
+            ("netscan", "Network Scan"),
+            ("portscan", "Port Scanner"),
+            ("webexploit", "Web Explorer"),
+            ("exploits", "Exploits"),
+            ("postexploit", "Post-Exploit"),
+            ("password", "Password"),
+            ("reports", "Reports"),
+            ("settings", "Settings"),
         ]
         for key, label in modules:
             b = ctk.CTkButton(nav_scroll, text=f"  {label}", anchor="w", height=34,
@@ -236,20 +240,20 @@ class App(ctk.CTk):
 
         # advanced nav buttons
         advanced_modules = [
-            ("mitre",       "MITRE ATT&CK"),
-            ("malware",     "Malware Sim"),
-            ("rootkit",     "Rootkit Detect"),
-            ("honeypot",    "Honeypot Detect"),
-            ("cloud",       "Cloud Attack"),
-            ("container",   "Container Escape"),
-            ("ad_attack",   "AD Attack"),
-            ("wireless_adv","Wireless Adv"),
-            ("web_adv",     "Web Attack"),
-            ("net_adv",     "Network Adv"),
-            ("forensic_adv","Forensic Adv"),
-            ("social_adv",  "Social Eng"),
-            ("post_adv",    "Post-Exp Adv"),
-            ("recon_adv",   "Recon Adv"),
+            ("mitre", "MITRE ATT&CK"),
+            ("malware", "Malware Sim"),
+            ("rootkit", "Rootkit Detect"),
+            ("honeypot", "Honeypot Detect"),
+            ("cloud", "Cloud Attack"),
+            ("container", "Container Escape"),
+            ("ad_attack", "AD Attack"),
+            ("wireless_adv", "Wireless Adv"),
+            ("web_adv", "Web Attack"),
+            ("net_adv", "Network Adv"),
+            ("forensic_adv", "Forensic Adv"),
+            ("social_adv", "Social Eng"),
+            ("post_adv", "Post-Exp Adv"),
+            ("recon_adv", "Recon Adv"),
         ]
         for key, label in advanced_modules:
             b = ctk.CTkButton(nav_scroll, text=f"  {label}", anchor="w", height=34,
@@ -274,16 +278,16 @@ class App(ctk.CTk):
                      font=ctk.CTkFont("Consolas", 8, "bold"),
                      text_color="#cc0000").pack(side="left")
         self._lbl_platform = ctk.CTkLabel(self._sys_frame,
-            text=f"{platform.system()} {platform.release()[:18]}",
-            font=ctk.CTkFont("Consolas", 8), text_color="#555555", anchor="w")
+                                          text=f"{platform.system()} {platform.release()[:18]}",
+                                          font=ctk.CTkFont("Consolas", 8), text_color="#555555", anchor="w")
         self._lbl_platform.pack(anchor="w", padx=10)
         self._lbl_cpu = ctk.CTkLabel(self._sys_frame,
-            text="CPU: --%", font=ctk.CTkFont("Consolas", 9),
-            text_color="#888888", anchor="w")
+                                     text="CPU: --%", font=ctk.CTkFont("Consolas", 9),
+                                     text_color="#888888", anchor="w")
         self._lbl_cpu.pack(anchor="w", padx=10)
         self._lbl_ram = ctk.CTkLabel(self._sys_frame,
-            text="RAM: --%", font=ctk.CTkFont("Consolas", 9),
-            text_color="#888888", anchor="w")
+                                     text="RAM: --%", font=ctk.CTkFont("Consolas", 9),
+                                     text_color="#888888", anchor="w")
         self._lbl_ram.pack(anchor="w", padx=10, pady=(0, 8))
 
         # help button
@@ -320,21 +324,21 @@ class App(ctk.CTk):
                      font=ctk.CTkFont("Consolas", 9, "bold"),
                      text_color="#cc0000").pack(side="left")
         self._console_status = ctk.CTkLabel(top, text="[READY]",
-                     font=ctk.CTkFont("Consolas", 8),
-                     text_color="#444444")
+                                            font=ctk.CTkFont("Consolas", 8),
+                                            text_color="#444444")
         self._console_status.pack(side="left", padx=(8, 0))
         ctk.CTkButton(top, text="[CLR]", width=50, height=22,
                       corner_radius=3, fg_color="#1a1a1a",
                       text_color="#666666", hover_color="#330000",
                       font=ctk.CTkFont("Consolas", 8),
-                      command=lambda: self._console_box.delete("1.0","end")
+                      command=lambda: self._console_box.delete("1.0", "end")
                       ).pack(side="right")
 
         self._console_box = ctk.CTkTextbox(
             con_frame, fg_color="#0a0a0a", text_color=C_GREEN,
             font=ctk.CTkFont("Consolas", 10),
             border_width=0, corner_radius=0, wrap="word")
-        self._console_box.grid(row=1, column=0, sticky="nsew", padx=8, pady=(2,8))
+        self._console_box.grid(row=1, column=0, sticky="nsew", padx=8, pady=(2, 8))
         self._console_box.configure(state="disabled")
 
     # ------------------------------------------------------------------ log
@@ -402,7 +406,7 @@ class App(ctk.CTk):
 
     def _card_inner(self, card):
         inner = ctk.CTkFrame(card, fg_color="transparent")
-        inner.pack(fill="both", expand=True, padx=6, pady=(0,6))
+        inner.pack(fill="both", expand=True, padx=6, pady=(0, 6))
         return inner
 
     def _input(self, parent, placeholder=""):
@@ -426,9 +430,9 @@ class App(ctk.CTk):
 
     def _btn(self, parent, text, color="red", cmd=None):
         styles = {
-            "red":   {"fg": "#cc6600", "hover": "#ff8c00", "txt": "#ffffff"},
+            "red": {"fg": "#cc6600", "hover": "#ff8c00", "txt": "#ffffff"},
             "green": {"fg": "#006600", "hover": "#009900", "txt": "#ffffff"},
-            "gray":  {"fg": "#1a1a1a", "hover": "#2a2a2a", "txt": "#999999"},
+            "gray": {"fg": "#1a1a1a", "hover": "#2a2a2a", "txt": "#999999"},
         }
         s = styles.get(color, styles["red"])
         return ctk.CTkButton(parent, text=text, command=cmd,
@@ -475,18 +479,18 @@ class App(ctk.CTk):
             for k, b in self._nav_btns.items():
                 if k == "vault":
                     b.configure(fg_color="#1a0d00", text_color="#ff8c00",
-                               font=ctk.CTkFont("Consolas", 11, "bold"))
+                                font=ctk.CTkFont("Consolas", 11, "bold"))
                 else:
                     b.configure(fg_color="transparent", text_color="#333333",
-                               font=ctk.CTkFont("Consolas", 11), state="disabled")
+                                font=ctk.CTkFont("Consolas", 11), state="disabled")
         else:
             for k, b in self._nav_btns.items():
                 if k == key:
                     b.configure(fg_color="#1a0d00", text_color="#ff8c00",
-                               font=ctk.CTkFont("Consolas", 11, "bold"), state="normal")
+                                font=ctk.CTkFont("Consolas", 11, "bold"), state="normal")
                 else:
                     b.configure(fg_color="transparent", text_color="#888888",
-                               font=ctk.CTkFont("Consolas", 11), state="normal")
+                                font=ctk.CTkFont("Consolas", 11), state="normal")
         if key not in self._pages:
             self._build_page(key)
         self._pages[key].grid(row=0, column=0, sticky="nsew", in_=self._content)
@@ -495,31 +499,31 @@ class App(ctk.CTk):
 
     def _build_page(self, key):
         builders = {
-            "vault":      self._build_vault,
-            "dashboard":   self._build_dashboard,
+            "vault": self._build_vault,
+            "dashboard": self._build_dashboard,
             "war exploit": self._build_war_exploit,
-            "netscan":     self._build_netscan,
-            "portscan":    self._build_portscan,
-            "webexploit":  self._build_webexploit,
-            "exploits":    self._build_exploits,
+            "netscan": self._build_netscan,
+            "portscan": self._build_portscan,
+            "webexploit": self._build_webexploit,
+            "exploits": self._build_exploits,
             "postexploit": self._build_postexploit,
-            "password":    self._build_password,
-            "reports":     self._build_reports,
-            "settings":    self._build_settings,
-            "mitre":       self._build_mitre,
-            "malware":     self._build_malware,
-            "rootkit":     self._build_rootkit,
-            "honeypot":    self._build_honeypot,
-            "cloud":       self._build_cloud,
-            "container":   self._build_container,
-            "ad_attack":   self._build_ad_attack,
-            "wireless_adv":self._build_wireless_adv,
-            "web_adv":     self._build_web_adv,
-            "net_adv":     self._build_net_adv,
-            "forensic_adv":self._build_forensic_adv,
-            "social_adv":  self._build_social_adv,
-            "post_adv":    self._build_post_adv,
-            "recon_adv":   self._build_recon_adv,
+            "password": self._build_password,
+            "reports": self._build_reports,
+            "settings": self._build_settings,
+            "mitre": self._build_mitre,
+            "malware": self._build_malware,
+            "rootkit": self._build_rootkit,
+            "honeypot": self._build_honeypot,
+            "cloud": self._build_cloud,
+            "container": self._build_container,
+            "ad_attack": self._build_ad_attack,
+            "wireless_adv": self._build_wireless_adv,
+            "web_adv": self._build_web_adv,
+            "net_adv": self._build_net_adv,
+            "forensic_adv": self._build_forensic_adv,
+            "social_adv": self._build_social_adv,
+            "post_adv": self._build_post_adv,
+            "recon_adv": self._build_recon_adv,
         }
         builders.get(key, lambda: None)()
 
@@ -529,9 +533,9 @@ class App(ctk.CTk):
         f.grid_columnconfigure(0, weight=1)
 
         self._title(f, "BlackSentinel Vault").grid(row=0, column=0, sticky="w",
-                                               padx=24, pady=(20,0))
+                                                   padx=24, pady=(20, 0))
         self._subtitle(f, "AES-256-CBC + HMAC-SHA512 + PBKDF2-SHA512 (1M iterations)").grid(
-            row=1, column=0, sticky="w", padx=24, pady=(0,12))
+            row=1, column=0, sticky="w", padx=24, pady=(0, 12))
 
         card = self._card(f, "Vault Access", 2, 0)
         inner = ctk.CTkFrame(card, fg_color="transparent")
@@ -541,12 +545,28 @@ class App(ctk.CTk):
             ctk.CTkLabel(inner, text="FIRST RUN - CREATE MASTER PASSWORD",
                          font=ctk.CTkFont("Consolas", 14, "bold"),
                          text_color="#ff8c00").pack(pady=(0, 20))
-            ctk.CTkLabel(inner, text="This password encrypts ALL scan data and metadata.\nIt CANNOT be recovered if lost.",
-                         font=ctk.CTkFont("Consolas", 10),
-                         text_color="#888888", justify="center").pack(pady=(0, 12))
-            ctk.CTkLabel(inner, text="Password must contain:\n  - At least 1 uppercase letter\n  - At least 1 lowercase letter\n  - At least 3 numbers\n  - At least 1 special character (!@#$%^&*...)",
-                         font=ctk.CTkFont("Consolas", 9),
-                         text_color="#666666", justify="left").pack(pady=(0, 12))
+            ctk.CTkLabel(
+                inner,
+                text="This password encrypts ALL scan data and metadata.\nIt CANNOT be recovered if lost.",
+                font=ctk.CTkFont(
+                    "Consolas",
+                    10),
+                text_color="#888888",
+                justify="center").pack(
+                pady=(
+                    0,
+                    12))
+            ctk.CTkLabel(
+                inner,
+                text="Password must contain:\n  - At least 1 uppercase letter\n  - At least 1 lowercase letter\n  - At least 3 numbers\n  - At least 1 special character (!@#$%^&*...)",
+                font=ctk.CTkFont(
+                    "Consolas",
+                    9),
+                text_color="#666666",
+                justify="left").pack(
+                pady=(
+                    0,
+                    12))
         else:
             ctk.CTkLabel(inner, text="VAULT LOCKED",
                          font=ctk.CTkFont("Consolas", 14, "bold"),
@@ -560,10 +580,10 @@ class App(ctk.CTk):
                      text_color="#cc6600").pack(anchor="w", pady=(0, 4))
 
         self._vault_entry = ctk.CTkEntry(inner, placeholder_text="Enter password...",
-                                          fg_color="#0a0a0a", text_color="#ffffff",
-                                          border_color="#cc6600", border_width=1,
-                                          corner_radius=4, height=36, show="*",
-                                          font=ctk.CTkFont("Consolas", 12))
+                                         fg_color="#0a0a0a", text_color="#ffffff",
+                                         border_color="#cc6600", border_width=1,
+                                         corner_radius=4, height=36, show="*",
+                                         font=ctk.CTkFont("Consolas", 12))
         self._vault_entry.pack(fill="x", pady=(0, 4))
         self._vault_entry.bind("<Return>", lambda e: self._vault_submit())
 
@@ -572,16 +592,16 @@ class App(ctk.CTk):
                          font=ctk.CTkFont("Consolas", 10, "bold"),
                          text_color="#cc6600").pack(anchor="w", pady=(8, 4))
             self._vault_entry_confirm = ctk.CTkEntry(inner, placeholder_text="Re-enter password...",
-                                                      fg_color="#0a0a0a", text_color="#ffffff",
-                                                      border_color="#cc6600", border_width=1,
-                                                      corner_radius=4, height=36, show="*",
-                                                      font=ctk.CTkFont("Consolas", 12))
+                                                     fg_color="#0a0a0a", text_color="#ffffff",
+                                                     border_color="#cc6600", border_width=1,
+                                                     corner_radius=4, height=36, show="*",
+                                                     font=ctk.CTkFont("Consolas", 12))
             self._vault_entry_confirm.pack(fill="x", pady=(0, 4))
             self._vault_entry_confirm.bind("<Return>", lambda e: self._vault_submit())
 
         self._vault_error = ctk.CTkLabel(inner, text="",
-                                          font=ctk.CTkFont("Consolas", 10),
-                                          text_color="#ff8c00")
+                                         font=ctk.CTkFont("Consolas", 10),
+                                         text_color="#ff8c00")
         self._vault_error.pack(anchor="w", pady=(0, 12))
 
         btn_frame = ctk.CTkFrame(inner, fg_color="transparent")
@@ -648,13 +668,13 @@ class App(ctk.CTk):
     # ================================================================ DASHBOARD
     def _build_dashboard(self):
         f = self._page_frame("dashboard")
-        f.grid_columnconfigure((0,1,2), weight=1)
+        f.grid_columnconfigure((0, 1, 2), weight=1)
         f.grid_rowconfigure(2, weight=1)
 
         self._title(f, "Dashboard").grid(row=0, column=0, columnspan=3,
-                                         sticky="w", padx=24, pady=(20,0))
+                                         sticky="w", padx=24, pady=(20, 0))
         self._subtitle(f, "System overview and quick actions").grid(
-            row=1, column=0, columnspan=3, sticky="w", padx=24, pady=(0,12))
+            row=1, column=0, columnspan=3, sticky="w", padx=24, pady=(0, 12))
 
         # row 2 cards
         c1 = self._card(f, "Platform", 2, 0)
@@ -665,24 +685,24 @@ class App(ctk.CTk):
                          ("Python", platform.python_version())]:
             row = ctk.CTkFrame(c1, fg_color="transparent")
             row.pack(fill="x", padx=14, pady=2)
-            ctk.CTkLabel(row, text=f"{lbl}:", font=ctk.CTkFont("Consolas",10),
+            ctk.CTkLabel(row, text=f"{lbl}:", font=ctk.CTkFont("Consolas", 10),
                          text_color="#666666", width=80, anchor="w").pack(side="left")
-            ctk.CTkLabel(row, text=val, font=ctk.CTkFont("Consolas",10),
+            ctk.CTkLabel(row, text=val, font=ctk.CTkFont("Consolas", 10),
                          text_color="#cccccc", anchor="w").pack(side="left")
 
         c2 = self._card(f, "Tools Status", 2, 1)
         c2.grid_columnconfigure(0, weight=1)
-        tools = ["nmap","nikto","sqlmap","gobuster","hydra","whatweb",
-                 "masscan","nuclei","subfinder","httpx","ffuf","dirsearch"]
+        tools = ["nmap", "nikto", "sqlmap", "gobuster", "hydra", "whatweb",
+                 "masscan", "nuclei", "subfinder", "httpx", "ffuf", "dirsearch"]
         for t in tools:
             row = ctk.CTkFrame(c2, fg_color="transparent")
             row.pack(fill="x", padx=14, pady=1)
-            ctk.CTkLabel(row, text=t, font=ctk.CTkFont("Consolas",10),
+            ctk.CTkLabel(row, text=t, font=ctk.CTkFont("Consolas", 10),
                          text_color="#888888", anchor="w", width=90).pack(side="left")
             found = shutil.which(t) is not None
             st = "[OK]" if found else "[--]"
             sc = C_GREEN if found else "#ff0000"
-            ctk.CTkLabel(row, text=st, font=ctk.CTkFont("Consolas",10,"bold"),
+            ctk.CTkLabel(row, text=st, font=ctk.CTkFont("Consolas", 10, "bold"),
                          text_color=sc, anchor="w").pack(side="left")
 
         c3 = self._card(f, "Network Info", 2, 2)
@@ -696,15 +716,15 @@ class App(ctk.CTk):
         for lbl, val in [("Hostname", hostname), ("Local IP", local_ip)]:
             row = ctk.CTkFrame(c3, fg_color="transparent")
             row.pack(fill="x", padx=14, pady=2)
-            ctk.CTkLabel(row, text=f"{lbl}:", font=ctk.CTkFont("Consolas",10),
+            ctk.CTkLabel(row, text=f"{lbl}:", font=ctk.CTkFont("Consolas", 10),
                          text_color="#666666", width=80, anchor="w").pack(side="left")
-            ctk.CTkLabel(row, text=val, font=ctk.CTkFont("Consolas",10),
+            ctk.CTkLabel(row, text=val, font=ctk.CTkFont("Consolas", 10),
                          text_color="#cccccc", anchor="w").pack(side="left")
 
         # quick actions
         qa = self._card(f, "Quick Actions", 2, 0, 3)
         qa_row = ctk.CTkFrame(qa, fg_color="transparent")
-        qa_row.pack(fill="x", padx=14, pady=(0,12))
+        qa_row.pack(fill="x", padx=14, pady=(0, 12))
         self._btn(qa_row, "WAR EXPLOIT", "red",
                   lambda: self._show_page("war exploit")).pack(side="left", expand=True, fill="x", padx=4)
         self._btn(qa_row, "Network Scan", "red",
@@ -724,22 +744,22 @@ class App(ctk.CTk):
         f.grid_rowconfigure(5, weight=1)
 
         self._title(f, "War Exploit").grid(row=0, column=0, sticky="w",
-                                            padx=24, pady=(20,0))
+                                           padx=24, pady=(20, 0))
         self._subtitle(f, "Automated multi-vector attack - select target type and attack").grid(
-            row=1, column=0, sticky="w", padx=24, pady=(0,12))
+            row=1, column=0, sticky="w", padx=24, pady=(0, 12))
 
         # Target input + type selection
         opts = self._card(f, "Target Configuration", 2, 0)
         row1 = ctk.CTkFrame(opts, fg_color="transparent")
         row1.pack(fill="x", padx=14, pady=8)
         self._we_target = self._input(row1, "Target IP (e.g. 192.168.1.50)")
-        self._we_target.pack(side="left", padx=(0,8), expand=True, fill="x")
+        self._we_target.pack(side="left", padx=(0, 8), expand=True, fill="x")
 
         row2 = ctk.CTkFrame(opts, fg_color="transparent")
-        row2.pack(fill="x", padx=14, pady=(0,8))
+        row2.pack(fill="x", padx=14, pady=(0, 8))
         ctk.CTkLabel(row2, text="TARGET TYPE:",
                      font=ctk.CTkFont("Consolas", 9, "bold"),
-                     text_color="#cc0000").pack(side="left", padx=(0,8))
+                     text_color="#cc0000").pack(side="left", padx=(0, 8))
 
         # Target type buttons
         self._we_type = "auto"
@@ -755,18 +775,18 @@ class App(ctk.CTk):
         ]
         for key, label in types:
             btn = ctk.CTkButton(row2, text=label, width=80, height=28,
-                               corner_radius=4, font=ctk.CTkFont("Consolas", 9),
-                               fg_color="#1a1a1a" if key != "auto" else "#8b0000",
-                               text_color="#ffffff",
-                               hover_color="#330000",
-                               command=lambda k=key: self._we_set_type(k))
+                                corner_radius=4, font=ctk.CTkFont("Consolas", 9),
+                                fg_color="#1a1a1a" if key != "auto" else "#8b0000",
+                                text_color="#ffffff",
+                                hover_color="#330000",
+                                command=lambda k=key: self._we_set_type(k))
             btn.pack(side="left", padx=2)
             self._we_type_btns[key] = btn
 
         row3 = ctk.CTkFrame(opts, fg_color="transparent")
-        row3.pack(fill="x", padx=14, pady=(0,8))
-        self._btn(row3, "TEST CONNECTION", "gray", self._we_test_target).pack(side="left", padx=(0,4))
-        self._btn(row3, "START ATTACK", "red", self._we_start_attack).pack(side="left", padx=(0,4))
+        row3.pack(fill="x", padx=14, pady=(0, 8))
+        self._btn(row3, "TEST CONNECTION", "gray", self._we_test_target).pack(side="left", padx=(0, 4))
+        self._btn(row3, "START ATTACK", "red", self._we_start_attack).pack(side="left", padx=(0, 4))
         self._btn(row3, "STOP", "gray", self._we_stop_attack).pack(side="left")
 
         # Status card
@@ -775,55 +795,55 @@ class App(ctk.CTk):
         status_inner.pack(fill="x", padx=14, pady=8)
 
         self._we_status_lbl = ctk.CTkLabel(status_inner,
-            text="Status: IDLE",
-            font=ctk.CTkFont("Consolas", 11, "bold"),
-            text_color="#888888")
+                                           text="Status: IDLE",
+                                           font=ctk.CTkFont("Consolas", 11, "bold"),
+                                           text_color="#888888")
         self._we_status_lbl.pack(side="left")
 
         self._we_progress_lbl = ctk.CTkLabel(status_inner,
-            text="Stage: --",
-            font=ctk.CTkFont("Consolas", 10),
-            text_color="#666666")
+                                             text="Stage: --",
+                                             font=ctk.CTkFont("Consolas", 10),
+                                             text_color="#666666")
         self._we_progress_lbl.pack(side="right")
 
         # Stage indicators
         stages_frame = ctk.CTkFrame(status_card, fg_color="transparent")
-        stages_frame.pack(fill="x", padx=12, pady=(0,8))
+        stages_frame.pack(fill="x", padx=12, pady=(0, 8))
 
         self._we_stage1 = ctk.CTkLabel(stages_frame, text="[1] Ping",
-            font=ctk.CTkFont("Consolas", 9), text_color="#666666")
-        self._we_stage1.pack(side="left", padx=(0,8))
+                                       font=ctk.CTkFont("Consolas", 9), text_color="#666666")
+        self._we_stage1.pack(side="left", padx=(0, 8))
         self._we_stage2 = ctk.CTkLabel(stages_frame, text="[2] OS",
-            font=ctk.CTkFont("Consolas", 9), text_color="#666666")
-        self._we_stage2.pack(side="left", padx=(0,8))
+                                       font=ctk.CTkFont("Consolas", 9), text_color="#666666")
+        self._we_stage2.pack(side="left", padx=(0, 8))
         self._we_stage3 = ctk.CTkLabel(stages_frame, text="[3] Ports",
-            font=ctk.CTkFont("Consolas", 9), text_color="#666666")
-        self._we_stage3.pack(side="left", padx=(0,8))
+                                       font=ctk.CTkFont("Consolas", 9), text_color="#666666")
+        self._we_stage3.pack(side="left", padx=(0, 8))
         self._we_stage4 = ctk.CTkLabel(stages_frame, text="[4] Services",
-            font=ctk.CTkFont("Consolas", 9), text_color="#666666")
-        self._we_stage4.pack(side="left", padx=(0,8))
+                                       font=ctk.CTkFont("Consolas", 9), text_color="#666666")
+        self._we_stage4.pack(side="left", padx=(0, 8))
         self._we_stage5 = ctk.CTkLabel(stages_frame, text="[5] Vulns",
-            font=ctk.CTkFont("Consolas", 9), text_color="#666666")
-        self._we_stage5.pack(side="left", padx=(0,8))
+                                       font=ctk.CTkFont("Consolas", 9), text_color="#666666")
+        self._we_stage5.pack(side="left", padx=(0, 8))
         self._we_stage6 = ctk.CTkLabel(stages_frame, text="[6] Exploit",
-            font=ctk.CTkFont("Consolas", 9), text_color="#666666")
-        self._we_stage6.pack(side="left", padx=(0,8))
+                                       font=ctk.CTkFont("Consolas", 9), text_color="#666666")
+        self._we_stage6.pack(side="left", padx=(0, 8))
         self._we_stage7 = ctk.CTkLabel(stages_frame, text="[7] Post",
-            font=ctk.CTkFont("Consolas", 9), text_color="#666666")
+                                       font=ctk.CTkFont("Consolas", 9), text_color="#666666")
         self._we_stage7.pack(side="left")
 
         # Vulnerabilities Found panel
         vulns_card = self._card(f, "Vulnerabilities Found", 4, 0)
         vulns_scroll = ctk.CTkScrollableFrame(vulns_card, fg_color="transparent",
-                                               scrollbar_button_color="#330000",
-                                               scrollbar_button_hover_color="#660000")
+                                              scrollbar_button_color="#330000",
+                                              scrollbar_button_hover_color="#660000")
         vulns_scroll.pack(fill="both", expand=True, padx=6, pady=6)
 
         self._we_vulns_frame = vulns_scroll
         self._we_vulns_empty = ctk.CTkLabel(vulns_scroll,
-            text="No vulnerabilities found yet. Run an attack to see results.",
-            font=ctk.CTkFont("Consolas", 10),
-            text_color="#555555")
+                                            text="No vulnerabilities found yet. Run an attack to see results.",
+                                            font=ctk.CTkFont("Consolas", 10),
+                                            text_color="#555555")
         self._we_vulns_empty.pack(pady=30)
 
         # Results
@@ -862,28 +882,24 @@ class App(ctk.CTk):
                     ping_cmd = f"ping -c 2 -t 2 {target}"
                 else:
                     ping_cmd = f"ping -c 2 -W 2 {target}"
-                result = subprocess.run(
-                    ping_cmd,
-                    shell=True, capture_output=True, text=True, timeout=10
-                )
+                result = safe_exec.completed(ping_cmd, timeout=10)
                 if "bytes from" in result.stdout:
-                    self._log(f"[+] Ping: REACHABLE", self._we_out)
+                    self._log("[+] Ping: REACHABLE", self._we_out)
                 else:
-                    self._log(f"[!] Ping: No response (may be firewalled)", self._we_out)
+                    self._log("[!] Ping: No response (may be firewalled)", self._we_out)
             except Exception as e:
                 self._log(f"[!] Ping failed: {e}", self._we_out)
 
-            self._log(f"[*] Quick port scan (top 20)...", self._we_out)
+            self._log("[*] Quick port scan (top 20)...", self._we_out)
             try:
-                result = subprocess.run(
-                    f"nmap --top-ports 20 {target} 2>&1",
-                    shell=True, capture_output=True, text=True, timeout=30
+                result = safe_exec.completed(
+                    f"nmap --top-ports 20 {target}", timeout=30
                 )
                 self._log(f"{result.stdout}", self._we_out)
             except Exception as e:
                 self._log(f"[!] Scan failed: {e}", self._we_out)
 
-            self._log(f"[*] Test complete. Click START ATTACK to proceed.", self._we_out)
+            self._log("[*] Test complete. Click START ATTACK to proceed.", self._we_out)
 
         threading.Thread(target=_test, daemon=True).start()
 
@@ -910,7 +926,7 @@ class App(ctk.CTk):
         vectors = self._war_engine.get_vectors_for_type(target_type)
         type_name = vectors.get("name", target_type)
 
-        self._log(f"[*] WAR EXPLOIT initiated", self._we_out)
+        self._log("[*] WAR EXPLOIT initiated", self._we_out)
         self._log(f"[*] Target: {target}", self._we_out)
         self._log(f"[*] Type: {type_name}", self._we_out)
         self._log(f"[*] Scans: {len(vectors.get('scans', []))} parallel", self._we_out)
@@ -991,9 +1007,9 @@ class App(ctk.CTk):
 
         if not all_vulns:
             ctk.CTkLabel(self._we_vulns_frame,
-                text="No vulnerabilities found.",
-                font=ctk.CTkFont("Consolas", 10),
-                text_color="#555555").pack(pady=20)
+                         text="No vulnerabilities found.",
+                         font=ctk.CTkFont("Consolas", 10),
+                         text_color="#555555").pack(pady=20)
             return
 
         sev_colors = {
@@ -1016,24 +1032,24 @@ class App(ctk.CTk):
 
             # Header row: name + CVE + severity badge
             hdr = ctk.CTkFrame(card, fg_color="transparent")
-            hdr.pack(fill="x", padx=10, pady=(8,2))
+            hdr.pack(fill="x", padx=10, pady=(8, 2))
 
             sev_badge = ctk.CTkLabel(hdr, text=f" {sev} ",
-                font=ctk.CTkFont("Consolas", 9, "bold"),
-                fg_color=sev_color, text_color="#000000",
-                corner_radius=3)
-            sev_badge.pack(side="left", padx=(0,8))
+                                     font=ctk.CTkFont("Consolas", 9, "bold"),
+                                     fg_color=sev_color, text_color="#000000",
+                                     corner_radius=3)
+            sev_badge.pack(side="left", padx=(0, 8))
 
             name_lbl = ctk.CTkLabel(hdr, text=vuln["name"],
-                font=ctk.CTkFont("Consolas", 11, "bold"),
-                text_color="#ffffff")
-            name_lbl.pack(side="left", padx=(0,8))
+                                    font=ctk.CTkFont("Consolas", 11, "bold"),
+                                    text_color="#ffffff")
+            name_lbl.pack(side="left", padx=(0, 8))
 
             cve = vuln.get("cve", "N/A")
             if cve and cve != "N/A":
                 cve_lbl = ctk.CTkLabel(hdr, text=cve,
-                    font=ctk.CTkFont("Consolas", 9),
-                    text_color="#cc0000")
+                                       font=ctk.CTkFont("Consolas", 9),
+                                       text_color="#cc0000")
                 cvss = vuln.get("cvss")
                 if cvss:
                     cve_lbl.configure(text=f"{cve} (CVSS {cvss})")
@@ -1043,66 +1059,66 @@ class App(ctk.CTk):
             where = vuln.get("where", "N/A")
             if where and where != "N/A":
                 where_frame = ctk.CTkFrame(card, fg_color="transparent")
-                where_frame.pack(fill="x", padx=10, pady=(4,2))
+                where_frame.pack(fill="x", padx=10, pady=(4, 2))
                 ctk.CTkLabel(where_frame, text="WHERE:",
-                    font=ctk.CTkFont("Consolas", 9, "bold"),
-                    text_color="#cc0000").pack(side="left", padx=(0,6))
+                             font=ctk.CTkFont("Consolas", 9, "bold"),
+                             text_color="#cc0000").pack(side="left", padx=(0, 6))
                 ctk.CTkLabel(where_frame, text=where,
-                    font=ctk.CTkFont("Consolas", 9),
-                    text_color="#cccccc", wraplength=700,
-                    justify="left").pack(side="left", fill="x")
+                             font=ctk.CTkFont("Consolas", 9),
+                             text_color="#cccccc", wraplength=700,
+                             justify="left").pack(side="left", fill="x")
 
             # HOW section
             how = vuln.get("how", "N/A")
             if how and how != "N/A":
                 how_frame = ctk.CTkFrame(card, fg_color="transparent")
-                how_frame.pack(fill="x", padx=10, pady=(2,2))
+                how_frame.pack(fill="x", padx=10, pady=(2, 2))
                 ctk.CTkLabel(how_frame, text="HOW:",
-                    font=ctk.CTkFont("Consolas", 9, "bold"),
-                    text_color="#cc0000").pack(side="left", padx=(0,6))
+                             font=ctk.CTkFont("Consolas", 9, "bold"),
+                             text_color="#cc0000").pack(side="left", padx=(0, 6))
                 ctk.CTkLabel(how_frame, text=how,
-                    font=ctk.CTkFont("Consolas", 9),
-                    text_color="#cccccc", wraplength=700,
-                    justify="left").pack(side="left", fill="x")
+                             font=ctk.CTkFont("Consolas", 9),
+                             text_color="#cccccc", wraplength=700,
+                             justify="left").pack(side="left", fill="x")
 
             # WHY section
             why = vuln.get("why", "N/A")
             if why and why != "N/A":
                 why_frame = ctk.CTkFrame(card, fg_color="transparent")
-                why_frame.pack(fill="x", padx=10, pady=(2,2))
+                why_frame.pack(fill="x", padx=10, pady=(2, 2))
                 ctk.CTkLabel(why_frame, text="WHY:",
-                    font=ctk.CTkFont("Consolas", 9, "bold"),
-                    text_color="#cc0000").pack(side="left", padx=(0,6))
+                             font=ctk.CTkFont("Consolas", 9, "bold"),
+                             text_color="#cc0000").pack(side="left", padx=(0, 6))
                 ctk.CTkLabel(why_frame, text=why,
-                    font=ctk.CTkFont("Consolas", 9),
-                    text_color="#cccccc", wraplength=700,
-                    justify="left").pack(side="left", fill="x")
+                             font=ctk.CTkFont("Consolas", 9),
+                             text_color="#cccccc", wraplength=700,
+                             justify="left").pack(side="left", fill="x")
 
             # IMPACT section
             impact = vuln.get("impact", "N/A")
             if impact and impact != "N/A":
                 imp_frame = ctk.CTkFrame(card, fg_color="transparent")
-                imp_frame.pack(fill="x", padx=10, pady=(2,2))
+                imp_frame.pack(fill="x", padx=10, pady=(2, 2))
                 ctk.CTkLabel(imp_frame, text="IMPACT:",
-                    font=ctk.CTkFont("Consolas", 9, "bold"),
-                    text_color="#cc0000").pack(side="left", padx=(0,6))
+                             font=ctk.CTkFont("Consolas", 9, "bold"),
+                             text_color="#cc0000").pack(side="left", padx=(0, 6))
                 ctk.CTkLabel(imp_frame, text=impact,
-                    font=ctk.CTkFont("Consolas", 9),
-                    text_color="#cccccc", wraplength=700,
-                    justify="left").pack(side="left", fill="x")
+                             font=ctk.CTkFont("Consolas", 9),
+                             text_color="#cccccc", wraplength=700,
+                             justify="left").pack(side="left", fill="x")
 
             # FIX section
             fix = vuln.get("fix", "N/A")
             if fix and fix != "N/A":
                 fix_frame = ctk.CTkFrame(card, fg_color="transparent")
-                fix_frame.pack(fill="x", padx=10, pady=(2,8))
+                fix_frame.pack(fill="x", padx=10, pady=(2, 8))
                 ctk.CTkLabel(fix_frame, text="FIX:",
-                    font=ctk.CTkFont("Consolas", 9, "bold"),
-                    text_color="#00cc44").pack(side="left", padx=(0,6))
+                             font=ctk.CTkFont("Consolas", 9, "bold"),
+                             text_color="#00cc44").pack(side="left", padx=(0, 6))
                 ctk.CTkLabel(fix_frame, text=fix,
-                    font=ctk.CTkFont("Consolas", 9),
-                    text_color="#cccccc", wraplength=700,
-                    justify="left").pack(side="left", fill="x")
+                             font=ctk.CTkFont("Consolas", 9),
+                             text_color="#cccccc", wraplength=700,
+                             justify="left").pack(side="left", fill="x")
 
     # ================================================================ NETSCAN
     def _build_netscan(self):
@@ -1111,19 +1127,19 @@ class App(ctk.CTk):
         f.grid_rowconfigure(2, weight=1)
 
         self._title(f, "Network Scan").grid(row=0, column=0, sticky="w",
-                                            padx=24, pady=(20,0))
+                                            padx=24, pady=(20, 0))
         self._subtitle(f, "Discover hosts and services on a target network").grid(
-            row=1, column=0, sticky="w", padx=24, pady=(0,12))
+            row=1, column=0, sticky="w", padx=24, pady=(0, 12))
 
         opts = self._card(f, "Scan Options", 2, 0)
         row1 = ctk.CTkFrame(opts, fg_color="transparent")
         row1.pack(fill="x", padx=14, pady=8)
         self._ns_target = self._input(row1, "Target (IP/CIDR)")
-        self._ns_target.pack(side="left", padx=(0,8), expand=True, fill="x")
-        self._ns_type = self._combo(row1, ["Ping","TSYN","TConnect","UDP","Full"])
+        self._ns_target.pack(side="left", padx=(0, 8), expand=True, fill="x")
+        self._ns_type = self._combo(row1, ["Ping", "TSYN", "TConnect", "UDP", "Full"])
         self._ns_type.set("Ping")
-        self._ns_type.pack(side="left", padx=(0,8))
-        self._btn(row1, "Start", "red", self._ns_start).pack(side="left", padx=(0,4))
+        self._ns_type.pack(side="left", padx=(0, 8))
+        self._btn(row1, "Start", "red", self._ns_start).pack(side="left", padx=(0, 4))
         self._btn(row1, "Stop", "gray", self._ns_stop).pack(side="left")
 
         res_card = self._card(f, "Results", 3, 0)
@@ -1142,12 +1158,13 @@ class App(ctk.CTk):
         self._ns_out.configure(state="disabled")
         self._log(f"[*] Starting {scan_type} scan on {target}", self._ns_out)
 
-        type_flag = {"Ping":"-sn","TSYN":"-sS","TConnect":"-sT","UDP":"-sU","Full":"-A"}
+        type_flag = {"Ping": "-sn", "TSYN": "-sS", "TConnect": "-sT", "UDP": "-sU", "Full": "-A"}
         flag = type_flag.get(scan_type, "-sn")
         _scan_dir = tempfile.gettempdir()
         cmd = f"nmap {flag} -oN {_scan_dir}/ns_scan.txt {target}"
-        self._ns_proc = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE,
-                                         stderr=subprocess.STDOUT, text=True)
+        self._ns_proc = safe_exec.popen(cmd, stdout=subprocess.PIPE,
+                                        stderr=subprocess.STDOUT, text=True)
+
         def _run():
             full_out = []
             for line in iter(self._ns_proc.stdout.readline, ""):
@@ -1155,7 +1172,7 @@ class App(ctk.CTk):
                     full_out.append(line)
                     _log_queue.put((self._ns_out, f"[+] {line.rstrip()}"))
             rc = self._ns_proc.wait()
-            if self._vault_password and self._config.get("encryption",{}).get("auto_encrypt_scans", True):
+            if self._vault_password and self._config.get("encryption", {}).get("auto_encrypt_scans", True):
                 path = save_scan_result("netscan", "".join(full_out), self._vault_password)
                 _log_queue.put((self._ns_out, f"[*] Scan finished (exit {rc}) -- encrypted: {path}"))
             else:
@@ -1174,29 +1191,29 @@ class App(ctk.CTk):
         f.grid_rowconfigure(2, weight=1)
 
         self._title(f, "Port Scanner").grid(row=0, column=0, sticky="w",
-                                            padx=24, pady=(20,0))
+                                            padx=24, pady=(20, 0))
         self._subtitle(f, "Scan open ports and detect running services").grid(
-            row=1, column=0, sticky="w", padx=24, pady=(0,12))
+            row=1, column=0, sticky="w", padx=24, pady=(0, 12))
 
         opts = self._card(f, "Scan Options", 2, 0)
         row1 = ctk.CTkFrame(opts, fg_color="transparent")
         row1.pack(fill="x", padx=14, pady=8)
         self._ps_target = self._input(row1, "Target (IP/Hostname)")
-        self._ps_target.pack(side="left", padx=(0,8), expand=True, fill="x")
-        self._ps_range = self._combo(row1, ["Common 1000","Top 100","Top 50",
-                                             "Full 65535","Custom","Masscan Fast"])
+        self._ps_target.pack(side="left", padx=(0, 8), expand=True, fill="x")
+        self._ps_range = self._combo(row1, ["Common 1000", "Top 100", "Top 50",
+                                            "Full 65535", "Custom", "Masscan Fast"])
         self._ps_range.set("Common 1000")
-        self._ps_range.pack(side="left", padx=(0,8))
+        self._ps_range.pack(side="left", padx=(0, 8))
 
         row2 = ctk.CTkFrame(opts, fg_color="transparent")
-        row2.pack(fill="x", padx=12, pady=(0,8))
+        row2.pack(fill="x", padx=12, pady=(0, 8))
         self._ps_custom = self._input(row2, "Custom ports (e.g. 22,80,443)")
-        self._ps_custom.pack(side="left", padx=(0,8), expand=True, fill="x")
+        self._ps_custom.pack(side="left", padx=(0, 8), expand=True, fill="x")
         self._ps_svc = self._checkbox(row2, "Service detection (-sV)")
-        self._ps_svc.pack(side="left", padx=(0,8))
+        self._ps_svc.pack(side="left", padx=(0, 8))
         self._ps_script = self._checkbox(row2, "Default scripts (-sC)")
-        self._ps_script.pack(side="left", padx=(0,8))
-        self._btn(row2, "Start", "red", self._ps_start).pack(side="left", padx=(0,4))
+        self._ps_script.pack(side="left", padx=(0, 8))
+        self._btn(row2, "Start", "red", self._ps_start).pack(side="left", padx=(0, 4))
         self._btn(row2, "Stop", "gray", self._ps_stop).pack(side="left")
 
         res_card = self._card(f, "Results", 3, 0)
@@ -1214,8 +1231,8 @@ class App(ctk.CTk):
         self._ps_out.configure(state="disabled")
         self._log(f"[*] Starting port scan on {target}", self._ps_out)
 
-        port_flag = {"Common 1000":"","Top 100":"--top-ports 100",
-                     "Top 50":"--top-ports 50","Full 65535":"-p-","Custom":""}
+        port_flag = {"Common 1000": "", "Top 100": "--top-ports 100",
+                     "Top 50": "--top-ports 50", "Full 65535": "-p-", "Custom": ""}
         pf = port_flag.get(self._ps_range.get(), "")
         if self._ps_range.get() == "Custom":
             custom = self._ps_custom.get().strip()
@@ -1227,9 +1244,10 @@ class App(ctk.CTk):
 
         # masscan fast mode
         if self._ps_range.get() == "Masscan Fast":
-            cmd = f"masscan -p1-65535 --rate=1000 {target} -oL {tempfile.gettempdir()}/masscan.txt 2>&1 | tee {tempfile.gettempdir()}/ps_scan.txt"
-            self._ps_proc = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE,
-                                             stderr=subprocess.STDOUT, text=True)
+            cmd = f"masscan -p1-65535 --rate=1000 {target} -oL {tempfile.gettempdir()}/masscan.txt"
+            self._ps_proc = safe_exec.popen(cmd, stdout=subprocess.PIPE,
+                                            stderr=subprocess.STDOUT, text=True)
+
             def _run_masscan():
                 full_out = []
                 for line in iter(self._ps_proc.stdout.readline, ""):
@@ -1237,11 +1255,12 @@ class App(ctk.CTk):
                         full_out.append(line)
                         _log_queue.put((self._ps_out, f"[+] {line.rstrip()}"))
                 rc = self._ps_proc.wait()
-                if self._vault_password and self._config.get("encryption",{}).get("auto_encrypt_scans", True):
+                if self._vault_password and self._config.get("encryption", {}).get("auto_encrypt_scans", True):
                     path = save_scan_result("portscan_masscan", "".join(full_out), self._vault_password)
                     _log_queue.put((self._ps_out, f"[*] Masscan finished (exit {rc}) -- encrypted: {path}"))
                 else:
-                    _log_queue.put((self._ps_out, f"[*] Masscan finished (exit {rc}) -- saved {tempfile.gettempdir()}/ps_scan.txt"))
+                    _log_queue.put((self._ps_out,
+                                    f"[*] Masscan finished (exit {rc}) -- saved {tempfile.gettempdir()}/ps_scan.txt"))
             threading.Thread(target=_run_masscan, daemon=True).start()
             return
 
@@ -1254,8 +1273,9 @@ class App(ctk.CTk):
             flags.append("-sC")
         flag_str = " ".join(flags)
         cmd = f"nmap {flag_str} -oN {tempfile.gettempdir()}/ps_scan.txt {target}"
-        self._ps_proc = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE,
-                                         stderr=subprocess.STDOUT, text=True)
+        self._ps_proc = safe_exec.popen(cmd, stdout=subprocess.PIPE,
+                                        stderr=subprocess.STDOUT, text=True)
+
         def _run():
             full_out = []
             for line in iter(self._ps_proc.stdout.readline, ""):
@@ -1263,11 +1283,12 @@ class App(ctk.CTk):
                     full_out.append(line)
                     _log_queue.put((self._ps_out, f"[+] {line.rstrip()}"))
             rc = self._ps_proc.wait()
-            if self._vault_password and self._config.get("encryption",{}).get("auto_encrypt_scans", True):
+            if self._vault_password and self._config.get("encryption", {}).get("auto_encrypt_scans", True):
                 path = save_scan_result("portscan", "".join(full_out), self._vault_password)
                 _log_queue.put((self._ps_out, f"[*] Scan finished (exit {rc}) -- encrypted: {path}"))
             else:
-                _log_queue.put((self._ps_out, f"[*] Scan finished (exit {rc}) -- saved {tempfile.gettempdir()}/ps_scan.txt"))
+                _log_queue.put((self._ps_out,
+                                f"[*] Scan finished (exit {rc}) -- saved {tempfile.gettempdir()}/ps_scan.txt"))
         threading.Thread(target=_run, daemon=True).start()
 
     def _ps_stop(self):
@@ -1282,24 +1303,24 @@ class App(ctk.CTk):
         f.grid_rowconfigure(2, weight=1)
 
         self._title(f, "Web Explorer").grid(row=0, column=0, sticky="w",
-                                            padx=24, pady=(20,0))
+                                            padx=24, pady=(20, 0))
         self._subtitle(f, "Web application reconnaissance and vulnerability scanning").grid(
-            row=1, column=0, sticky="w", padx=24, pady=(0,12))
+            row=1, column=0, sticky="w", padx=24, pady=(0, 12))
 
         opts = self._card(f, "Target", 2, 0)
         row1 = ctk.CTkFrame(opts, fg_color="transparent")
         row1.pack(fill="x", padx=14, pady=8)
         self._we_url = self._input(row1, "Target URL (http://...)")
-        self._we_url.pack(side="left", padx=(0,8), expand=True, fill="x")
+        self._we_url.pack(side="left", padx=(0, 8), expand=True, fill="x")
 
         btn_card = self._card(f, "Tools", 3, 0)
-        tools = [("WhatWeb","whatweb"),("Gobuster","gobuster"),
-                 ("Nikto","nikto"),("SQLMap","sqlmap"),
-                 ("FFuf","ffuf"),("Dirsearch","dirsearch"),
-                 ("Nuclei","nuclei"),("Subfinder","subfinder")]
+        tools = [("WhatWeb", "whatweb"), ("Gobuster", "gobuster"),
+                 ("Nikto", "nikto"), ("SQLMap", "sqlmap"),
+                 ("FFuf", "ffuf"), ("Dirsearch", "dirsearch"),
+                 ("Nuclei", "nuclei"), ("Subfinder", "subfinder")]
         btn_row = ctk.CTkFrame(btn_card, fg_color="transparent")
         btn_row.pack(fill="x", padx=14, pady=8)
-        for lbl,t in tools:
+        for lbl, t in tools:
             self._btn(btn_row, lbl, "red",
                       lambda t=t: self._we_run(t)).pack(
                           side="left", expand=True, fill="x", padx=4)
@@ -1316,20 +1337,21 @@ class App(ctk.CTk):
             return
         self._log(f"[*] Running {tool}...", self._we_out)
         cmds = {
-            "whatweb":   f"whatweb -a 3 {url} 2>&1 | tee {tempfile.gettempdir()}/we_whatweb.txt",
-            "gobuster":  f"gobuster dir -u {url} -w {_DEFAULT_WORDLIST} -t 10 -o {tempfile.gettempdir()}/we_gobuster.txt 2>&1",
-            "nikto":     f"nikto -h {url} -o {tempfile.gettempdir()}/we_nikto.txt 2>&1",
-            "sqlmap":    f"sqlmap -u {url} --batch --crawl=2 --level=2 -o {tempfile.gettempdir()}/we_sqlmap.txt 2>&1",
-            "ffuf":      f"ffuf -u {url}/FUZZ -w {_DEFAULT_WORDLIST} -mc 200,301,302,403 -o {tempfile.gettempdir()}/we_ffuf.json -of json 2>&1",
-            "dirsearch": f"dirsearch -u {url} -e php,html,js,txt -o {tempfile.gettempdir()}/we_dirsearch.txt 2>&1",
-            "nuclei":    f"nuclei -u {url} -severity low,medium,high,critical -o {tempfile.gettempdir()}/we_nuclei.txt 2>&1",
-            "subfinder": f"subfinder -d {url.replace('http://','').replace('https://','').split('/')[0]} -o {tempfile.gettempdir()}/we_subfinder.txt 2>&1",
+            "whatweb": f"whatweb -a 3 {url}",
+            "gobuster": f"gobuster dir -u {url} -w {_DEFAULT_WORDLIST} -t 10 -o {tempfile.gettempdir()}/we_gobuster.txt",
+            "nikto": f"nikto -h {url} -o {tempfile.gettempdir()}/we_nikto.txt",
+            "sqlmap": f"sqlmap -u {url} --batch --crawl=2 --level=2 -o {tempfile.gettempdir()}/we_sqlmap.txt",
+            "ffuf": f"ffuf -u {url}/FUZZ -w {_DEFAULT_WORDLIST} -mc 200,301,302,403 -o {tempfile.gettempdir()}/we_ffuf.json -of json",
+            "dirsearch": f"dirsearch -u {url} -e php,html,js,txt -o {tempfile.gettempdir()}/we_dirsearch.txt",
+            "nuclei": f"nuclei -u {url} -severity low,medium,high,critical -o {tempfile.gettempdir()}/we_nuclei.txt",
+            "subfinder": f"subfinder -d {url.replace('http://', '').replace('https://', '').split('/')[0]} -o {tempfile.gettempdir()}/we_subfinder.txt",
         }
         cmd = cmds.get(tool, f"echo 'Unknown tool {tool}'")
+
         def _run():
             try:
-                p = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE,
-                                     stderr=subprocess.STDOUT, text=True)
+                p = safe_exec.popen(cmd, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, text=True)
                 full_out = []
                 for line in iter(p.stdout.readline, ""):
                     if line:
@@ -1337,9 +1359,9 @@ class App(ctk.CTk):
                         _log_queue.put((self._we_out, f"[+] {tool}: {line.rstrip()}"))
                 p.wait()
                 _log_queue.put((self._we_out,
-                    f"[*] {tool} finished (exit {p.returncode})"))
+                                f"[*] {tool} finished (exit {p.returncode})"))
                 # auto-encrypt if vault is unlocked
-                if self._vault_password and self._config.get("encryption",{}).get("auto_encrypt_scans", True):
+                if self._vault_password and self._config.get("encryption", {}).get("auto_encrypt_scans", True):
                     path = save_scan_result(f"web_{tool}", "".join(full_out), self._vault_password)
                     _log_queue.put((self._we_out, f"[+] Results encrypted: {path}"))
             except Exception as e:
@@ -1353,15 +1375,15 @@ class App(ctk.CTk):
         f.grid_rowconfigure(2, weight=1)
 
         self._title(f, "Exploits").grid(row=0, column=0, sticky="w",
-                                        padx=24, pady=(20,0))
+                                        padx=24, pady=(20, 0))
         self._subtitle(f, "Exploitation framework (authorized use only)").grid(
-            row=1, column=0, sticky="w", padx=24, pady=(0,12))
+            row=1, column=0, sticky="w", padx=24, pady=(0, 12))
 
         opts = self._card(f, "Exploit Options", 2, 0)
         row1 = ctk.CTkFrame(opts, fg_color="transparent")
         row1.pack(fill="x", padx=14, pady=8)
         self._ex_target = self._input(row1, "Target IP")
-        self._ex_target.pack(side="left", padx=(0,8), expand=True, fill="x")
+        self._ex_target.pack(side="left", padx=(0, 8), expand=True, fill="x")
         self._ex_exploit = self._combo(row1, [
             "EternalBlue (MS17-010)", "vsftpd 2.3.4",
             "Apache Struts 2", "Tomcat Manager",
@@ -1369,12 +1391,12 @@ class App(ctk.CTk):
             "SMB Vuln Scan", "SSH Audit",
             "FTP Anonymous", "HTTP Put"])
         self._ex_exploit.set("EternalBlue (MS17-010)")
-        self._ex_exploit.pack(side="left", padx=(0,8))
+        self._ex_exploit.pack(side="left", padx=(0, 8))
 
         row2 = ctk.CTkFrame(opts, fg_color="transparent")
-        row2.pack(fill="x", padx=12, pady=(0,8))
+        row2.pack(fill="x", padx=12, pady=(0, 8))
         self._ex_lhost = self._input(row2, "LHOST (your IP)")
-        self._ex_lhost.pack(side="left", padx=(0,8), expand=True, fill="x")
+        self._ex_lhost.pack(side="left", padx=(0, 8), expand=True, fill="x")
         self._btn(row2, "Execute", "red", self._ex_run).pack(side="left")
 
         res_card = self._card(f, "Results", 3, 0)
@@ -1396,38 +1418,38 @@ class App(ctk.CTk):
 
         exploit_cmds = {
             "EternalBlue (MS17-010)":
-                f"nmap --script smb-vuln-ms17-010 -p 445 {target} 2>&1 | tee {tempfile.gettempdir()}/exploit.txt",
+                f"nmap --script smb-vuln-ms17-010 -p 445 {target}",
             "vsftpd 2.3.4":
-                f"nmap --script ftp-vsftpd-backdoor -p 21 {target} 2>&1 | tee {tempfile.gettempdir()}/exploit.txt",
+                f"nmap --script ftp-vsftpd-backdoor -p 21 {target}",
             "Apache Struts 2":
-                f"nmap --script http-vuln-cve2017-5638 -p 8080 {target} 2>&1 | tee {tempfile.gettempdir()}/exploit.txt",
+                f"nmap --script http-vuln-cve2017-5638 -p 8080 {target}",
             "Tomcat Manager":
-                f"nmap --script http-tomcat-manager-brute -p 8080 {target} 2>&1 | tee {tempfile.gettempdir()}/exploit.txt",
+                f"nmap --script http-tomcat-manager-brute -p 8080 {target}",
             "Samba CVE-2017-7494":
-                f"nmap --script smb-vuln-cve-2017-7494 -p 445 {target} 2>&1 | tee {tempfile.gettempdir()}/exploit.txt",
+                f"nmap --script smb-vuln-cve-2017-7494 -p 445 {target}",
             "WordPress XML-RPC":
-                f"nmap --script http-wordpress-brute -p 80 {target} 2>&1 | tee {tempfile.gettempdir()}/exploit.txt",
+                f"nmap --script http-wordpress-brute -p 80 {target}",
             "SMB Vuln Scan":
-                f"nmap --script smb-vuln* -p 139,445 {target} 2>&1 | tee {tempfile.gettempdir()}/exploit.txt",
+                f"nmap --script smb-vuln* -p 139,445 {target}",
             "SSH Audit":
-                f"nmap --script ssh2-enum-algos,ssh-hostkey -p 22 {target} 2>&1 | tee {tempfile.gettempdir()}/exploit.txt",
+                f"nmap --script ssh2-enum-algos,ssh-hostkey -p 22 {target}",
             "FTP Anonymous":
-                f"nmap --script ftp-anon,ftp-syst -p 21 {target} 2>&1 | tee {tempfile.gettempdir()}/exploit.txt",
+                f"nmap --script ftp-anon,ftp-syst -p 21 {target}",
             "HTTP Put":
-                f"nmap --script http-methods,http-put -p 80,443 {target} 2>&1 | tee {tempfile.gettempdir()}/exploit.txt",
+                f"nmap --script http-methods,http-put -p 80,443 {target}",
         }
-        cmd = exploit_cmds.get(exploit, f"echo '[!] Unknown exploit'")
+        cmd = exploit_cmds.get(exploit, "echo '[!] Unknown exploit'")
 
         def _run():
             try:
-                p = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE,
-                                     stderr=subprocess.STDOUT, text=True)
+                p = safe_exec.popen(cmd, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, text=True)
                 for line in iter(p.stdout.readline, ""):
                     if line:
                         _log_queue.put((self._ex_out, f"[+] {line.rstrip()}"))
                 p.wait()
                 _log_queue.put((self._ex_out,
-                    f"[*] Exploit finished (exit {p.returncode})"))
+                                f"[*] Exploit finished (exit {p.returncode})"))
             except Exception as e:
                 _log_queue.put((self._ex_out, f"[!] Error: {e}"))
         threading.Thread(target=_run, daemon=True).start()
@@ -1439,17 +1461,17 @@ class App(ctk.CTk):
         f.grid_rowconfigure(2, weight=1)
 
         self._title(f, "Post-Exploitation").grid(row=0, column=0, sticky="w",
-                                                 padx=24, pady=(20,0))
+                                                 padx=24, pady=(20, 0))
         self._subtitle(f, "System enumeration and data extraction").grid(
-            row=1, column=0, sticky="w", padx=24, pady=(0,12))
+            row=1, column=0, sticky="w", padx=24, pady=(0, 12))
 
         btn_card = self._card(f, "Post-Exploitation Tools", 2, 0)
-        tools = [("SystemInfo","sysinfo"),("Whoami","whoami"),
-                 ("Processes","ps"),("HashDump","hashdump"),
-                 ("Network","netstat")]
+        tools = [("SystemInfo", "sysinfo"), ("Whoami", "whoami"),
+                 ("Processes", "ps"), ("HashDump", "hashdump"),
+                 ("Network", "netstat")]
         btn_row = ctk.CTkFrame(btn_card, fg_color="transparent")
         btn_row.pack(fill="x", padx=14, pady=8)
-        for lbl,t in tools:
+        for lbl, t in tools:
             self._btn(btn_row, lbl, "red",
                       lambda t=t: self._pe_run(t)).pack(
                           side="left", expand=True, fill="x", padx=4)
@@ -1461,24 +1483,24 @@ class App(ctk.CTk):
     def _pe_run(self, tool):
         self._log(f"[*] Running {tool}...", self._pe_out)
         cmds = {
-            "sysinfo": "uname -a && echo '---' && cat /etc/os-release 2>/dev/null || ver 2>/dev/null",
-            "whoami":  "whoami && id && hostname",
-            "ps":      "ps aux --sort=-%cpu 2>/dev/null | head -30 || tasklist 2>/dev/null | head -30",
-            "hashdump":"cat /etc/shadow 2>/dev/null || echo '[-] Insufficient permissions or not available'",
+            "sysinfo": "uname -a && echo '---' && cat /etc/os-release 2>/dev/null || ver",
+            "whoami": "whoami && id && hostname",
+            "ps": "ps aux --sort=-%cpu 2>/dev/null | head -30 || tasklist 2>/dev/null | head -30",
+            "hashdump": "cat /etc/shadow 2>/dev/null || echo '[-] Insufficient permissions or not available'",
             "netstat": "netstat -tuln 2>/dev/null || ss -tuln 2>/dev/null || echo '[-] netstat not available'",
         }
         cmd = cmds.get(tool, "echo '[-] Unknown tool'")
 
         def _run():
             try:
-                p = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE,
-                                     stderr=subprocess.STDOUT, text=True)
+                p = safe_exec.popen(cmd, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, text=True)
                 for line in iter(p.stdout.readline, ""):
                     if line:
                         _log_queue.put((self._pe_out, f"[+] {line.rstrip()}"))
                 p.wait()
                 _log_queue.put((self._pe_out,
-                    f"[*] {tool} finished (exit {p.returncode})"))
+                                f"[*] {tool} finished (exit {p.returncode})"))
             except Exception as e:
                 _log_queue.put((self._pe_out, f"[!] {tool} error: {e}"))
         threading.Thread(target=_run, daemon=True).start()
@@ -1490,31 +1512,31 @@ class App(ctk.CTk):
         f.grid_rowconfigure(2, weight=1)
 
         self._title(f, "Password Attack").grid(row=0, column=0, sticky="w",
-                                               padx=24, pady=(20,0))
+                                               padx=24, pady=(20, 0))
         self._subtitle(f, "Credential brute-force and dictionary attacks").grid(
-            row=1, column=0, sticky="w", padx=24, pady=(0,12))
+            row=1, column=0, sticky="w", padx=24, pady=(0, 12))
 
         opts = self._card(f, "Attack Options", 2, 0)
         row1 = ctk.CTkFrame(opts, fg_color="transparent")
         row1.pack(fill="x", padx=14, pady=8)
         self._pw_target = self._input(row1, "Target IP/Hostname")
-        self._pw_target.pack(side="left", padx=(0,8), expand=True, fill="x")
+        self._pw_target.pack(side="left", padx=(0, 8), expand=True, fill="x")
         self._pw_proto = self._combo(row1,
-            ["SSH","FTP","HTTP","SMB","RDP","MySQL"])
+                                     ["SSH", "FTP", "HTTP", "SMB", "RDP", "MySQL"])
         self._pw_proto.set("SSH")
-        self._pw_proto.pack(side="left", padx=(0,8))
+        self._pw_proto.pack(side="left", padx=(0, 8))
 
         row2 = ctk.CTkFrame(opts, fg_color="transparent")
-        row2.pack(fill="x", padx=12, pady=(0,8))
+        row2.pack(fill="x", padx=12, pady=(0, 8))
         self._pw_user = self._input(row2, "Username")
-        self._pw_user.pack(side="left", padx=(0,8), expand=True, fill="x")
+        self._pw_user.pack(side="left", padx=(0, 8), expand=True, fill="x")
         self._pw_wl = self._combo(row2,
-            [_DEFAULT_WORDLIST,
-             "/usr/share/wordlists/seclists/Passwords/Common-Credentials/top-20.txt",
-             "/usr/share/wordlists/rockyou.txt",
-             "Custom"])
+                                  [_DEFAULT_WORDLIST,
+                                   "/usr/share/wordlists/seclists/Passwords/Common-Credentials/top-20.txt",
+                                   "/usr/share/wordlists/rockyou.txt",
+                                   "Custom"])
         self._pw_wl.set(_DEFAULT_WORDLIST)
-        self._pw_wl.pack(side="left", padx=(0,8))
+        self._pw_wl.pack(side="left", padx=(0, 8))
         self._btn(row2, "Attack", "red", self._pw_run).pack(side="left")
 
         res_card = self._card(f, "Results", 3, 0)
@@ -1537,29 +1559,29 @@ class App(ctk.CTk):
         self._pw_out.configure(state="disabled")
         self._log(f"[*] {proto} brute-force on {target} user={user}", self._pw_out)
 
-        port_map = {"SSH":"22","FTP":"21","HTTP":"80","SMB":"445","RDP":"3389","MySQL":"3306"}
+        port_map = {"SSH": "22", "FTP": "21", "HTTP": "80", "SMB": "445", "RDP": "3389", "MySQL": "3306"}
         port = port_map.get(proto, "22")
 
         cmds = {
-            "SSH":    f"hydra -l {user} -P {wordlist} -s {port} -t 4 -f {target} ssh 2>&1 | tee {tempfile.gettempdir()}/pw_hydra.txt",
-            "FTP":    f"hydra -l {user} -P {wordlist} -s {port} -t 4 -f {target} ftp 2>&1 | tee {tempfile.gettempdir()}/pw_hydra.txt",
-            "HTTP":   f"hydra -l {user} -P {wordlist} -s {port} -t 4 -f {target} http-get-form '/:username=^USER^&password=^PASS^:F=incorrect' 2>&1 | tee {tempfile.gettempdir()}/pw_hydra.txt",
-            "SMB":    f"hydra -l {user} -P {wordlist} -s {port} -t 4 -f {target} smb 2>&1 | tee {tempfile.gettempdir()}/pw_hydra.txt",
-            "RDP":    f"hydra -l {user} -P {wordlist} -s {port} -t 4 -f {target} rdp 2>&1 | tee {tempfile.gettempdir()}/pw_hydra.txt",
-            "MySQL":  f"hydra -l {user} -P {wordlist} -s {port} -t 4 -f {target} mysql 2>&1 | tee {tempfile.gettempdir()}/pw_hydra.txt",
+            "SSH": f"hydra -l {user} -P {wordlist} -s {port} -t 4 -f {target} ssh",
+            "FTP": f"hydra -l {user} -P {wordlist} -s {port} -t 4 -f {target} ftp",
+            "HTTP": f"hydra -l {user} -P {wordlist} -s {port} -t 4 -f {target} http-get-form '/:username=^USER^&password=^PASS^:F=incorrect'",
+            "SMB": f"hydra -l {user} -P {wordlist} -s {port} -t 4 -f {target} smb",
+            "RDP": f"hydra -l {user} -P {wordlist} -s {port} -t 4 -f {target} rdp",
+            "MySQL": f"hydra -l {user} -P {wordlist} -s {port} -t 4 -f {target} mysql",
         }
         cmd = cmds.get(proto, cmds["SSH"])
 
         def _run():
             try:
-                p = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE,
-                                     stderr=subprocess.STDOUT, text=True)
+                p = safe_exec.popen(cmd, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, text=True)
                 for line in iter(p.stdout.readline, ""):
                     if line:
                         _log_queue.put((self._pw_out, f"[+] {line.rstrip()}"))
                 p.wait()
                 _log_queue.put((self._pw_out,
-                    f"[*] Attack finished (exit {p.returncode})"))
+                                f"[*] Attack finished (exit {p.returncode})"))
             except Exception as e:
                 _log_queue.put((self._pw_out, f"[!] Error: {e}"))
         threading.Thread(target=_run, daemon=True).start()
@@ -1571,31 +1593,31 @@ class App(ctk.CTk):
         f.grid_rowconfigure(2, weight=1)
 
         self._title(f, "Reports").grid(row=0, column=0, sticky="w",
-                                       padx=24, pady=(20,0))
+                                       padx=24, pady=(20, 0))
         self._subtitle(f, "Generate penetration testing reports").grid(
-            row=1, column=0, sticky="w", padx=24, pady=(0,12))
+            row=1, column=0, sticky="w", padx=24, pady=(0, 12))
 
         opts = self._card(f, "Report Options", 2, 0)
         row1 = ctk.CTkFrame(opts, fg_color="transparent")
         row1.pack(fill="x", padx=14, pady=8)
         self._rp_name = self._input(row1, "Project Name")
-        self._rp_name.pack(side="left", padx=(0,8), expand=True, fill="x")
-        self._rp_type = self._combo(row1, ["Full","Executive","Technical","Compliance"])
+        self._rp_name.pack(side="left", padx=(0, 8), expand=True, fill="x")
+        self._rp_type = self._combo(row1, ["Full", "Executive", "Technical", "Compliance"])
         self._rp_type.set("Full")
         self._rp_type.pack(side="left")
 
         row2 = ctk.CTkFrame(opts, fg_color="transparent")
-        row2.pack(fill="x", padx=12, pady=(0,8))
+        row2.pack(fill="x", padx=12, pady=(0, 8))
         self._rp_execsum = self._checkbox(row2, "Executive Summary")
-        self._rp_execsum.pack(side="left", padx=(0,12))
+        self._rp_execsum.pack(side="left", padx=(0, 12))
         self._rp_methods = self._checkbox(row2, "Methodology")
-        self._rp_methods.pack(side="left", padx=(0,12))
+        self._rp_methods.pack(side="left", padx=(0, 12))
         self._rp_findings = self._checkbox(row2, "Findings")
-        self._rp_findings.pack(side="left", padx=(0,12))
+        self._rp_findings.pack(side="left", padx=(0, 12))
         self._rp_recom = self._checkbox(row2, "Recommendations")
         self._rp_recom.pack(side="left")
         self._btn(row2, "Generate", "green", self._rp_gen).pack(
-            side="right", padx=(8,0))
+            side="right", padx=(8, 0))
 
         res_card = self._card(f, "Report Preview", 3, 0)
         self._rp_out = self._textbox(res_card)
@@ -1611,10 +1633,10 @@ class App(ctk.CTk):
 
         def _run():
             ts = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            report_path = f"{tempfile.gettempdir()}/report_{name.replace(' ','_')}.txt"
+            report_path = f"{tempfile.gettempdir()}/report_{name.replace(' ', '_')}.txt"
             lines = []
             lines.append("=" * 72)
-            lines.append(f"  PENETRATION TEST REPORT")
+            lines.append("  PENETRATION TEST REPORT")
             lines.append(f"  Project: {name}")
             lines.append(f"  Type:    {rtype}")
             lines.append(f"  Date:    {ts}")
@@ -1623,33 +1645,33 @@ class App(ctk.CTk):
             sections = []
             if self._rp_execsum.get():
                 sections.append(("Executive Summary",
-                    "This report presents the findings of a penetration test\n"
-                    "conducted against the target infrastructure. The assessment\n"
-                    "was performed to identify vulnerabilities and provide\n"
-                    "actionable recommendations for improving security posture."))
+                                 "This report presents the findings of a penetration test\n"
+                                 "conducted against the target infrastructure. The assessment\n"
+                                 "was performed to identify vulnerabilities and provide\n"
+                                 "actionable recommendations for improving security posture."))
             if self._rp_methods.get():
                 sections.append(("Methodology",
-                    "[*] Information gathering and reconnaissance\n"
-                    "[*] Network scanning and enumeration\n"
-                    "[*] Vulnerability identification\n"
-                    "[*] Exploitation attempts\n"
-                    "[*] Post-exploitation activities\n"
-                    "[*] Reporting and documentation"))
+                                 "[*] Information gathering and reconnaissance\n"
+                                 "[*] Network scanning and enumeration\n"
+                                 "[*] Vulnerability identification\n"
+                                 "[*] Exploitation attempts\n"
+                                 "[*] Post-exploitation activities\n"
+                                 "[*] Reporting and documentation"))
             if self._rp_findings.get():
                 sections.append(("Findings",
-                    f"[+] Network scan results available in {tempfile.gettempdir()}/ns_scan.txt\n"
-                    f"[+] Port scan results available in {tempfile.gettempdir()}/ps_scan.txt\n"
-                    "[!] Review all scan outputs for detailed findings"))
+                                 f"[+] Network scan results available in {tempfile.gettempdir()}/ns_scan.txt\n"
+                                 f"[+] Port scan results available in {tempfile.gettempdir()}/ps_scan.txt\n"
+                                 "[!] Review all scan outputs for detailed findings"))
             if self._rp_recom.get():
                 sections.append(("Recommendations",
-                    "[-] Apply all available security patches and updates\n"
-                    "[-] Implement network segmentation\n"
-                    "[-] Enable host-based firewalls\n"
-                    "[-] Enforce strong password policies\n"
-                    "[-] Conduct regular security assessments"))
+                                 "[-] Apply all available security patches and updates\n"
+                                 "[-] Implement network segmentation\n"
+                                 "[-] Enable host-based firewalls\n"
+                                 "[-] Enforce strong password policies\n"
+                                 "[-] Conduct regular security assessments"))
             if not sections:
                 sections.append(("No Sections Selected",
-                    "Select at least one section checkbox above."))
+                                 "Select at least one section checkbox above."))
             for title, body in sections:
                 lines.append(f"--- {title} " + "-" * (68 - len(title)))
                 lines.append(body)
@@ -1673,18 +1695,18 @@ class App(ctk.CTk):
         f.grid_columnconfigure(0, weight=1)
 
         self._title(f, "Settings").grid(row=0, column=0, sticky="w",
-                                        padx=24, pady=(20,0))
+                                        padx=24, pady=(20, 0))
         self._subtitle(f, "Vault, encryption, network privacy and system config").grid(
-            row=1, column=0, sticky="w", padx=24, pady=(0,12))
+            row=1, column=0, sticky="w", padx=24, pady=(0, 12))
 
         # ---- Vault Status card ----
         vault_card = self._card(f, "Vault Status", 2, 0)
         vault_inner = ctk.CTkFrame(vault_card, fg_color="transparent")
         vault_inner.pack(fill="x", padx=14, pady=8)
         self._st_vault_lbl = ctk.CTkLabel(vault_inner,
-            text=f"Status: {'LOCKED' if not self._vault_password else 'UNLOCKED'}",
-            font=ctk.CTkFont("Consolas", 11, "bold"),
-            text_color="#ff8c00" if not self._vault_password else C_GREEN)
+                                          text=f"Status: {'LOCKED' if not self._vault_password else 'UNLOCKED'}",
+                                          font=ctk.CTkFont("Consolas", 11, "bold"),
+                                          text_color="#ff8c00" if not self._vault_password else C_GREEN)
         self._st_vault_lbl.pack(side="left")
         self._btn(vault_inner, "Change Password", "gray",
                   self._settings_change_pwd).pack(side="right", padx=4)
@@ -1695,16 +1717,16 @@ class App(ctk.CTk):
         net_inner.pack(fill="x", padx=14, pady=8)
         ninfo = get_network_info()
         self._st_ip_lbl = ctk.CTkLabel(net_inner,
-            text=f"IP: {ninfo['ip']}",
-            font=ctk.CTkFont("Consolas", 10), text_color="#ffffff", anchor="w")
+                                       text=f"IP: {ninfo['ip']}",
+                                       font=ctk.CTkFont("Consolas", 10), text_color="#ffffff", anchor="w")
         self._st_ip_lbl.pack(anchor="w")
         for iface, data in ninfo.get("interfaces", {}).items():
             lbl = ctk.CTkLabel(net_inner,
-                text=f"{iface}: MAC {data['mac']}  [{'UP' if data['is_up'] else 'DOWN'}]",
-                font=ctk.CTkFont("Consolas", 9), text_color="#888888", anchor="w")
+                               text=f"{iface}: MAC {data['mac']}  [{'UP' if data['is_up'] else 'DOWN'}]",
+                               font=ctk.CTkFont("Consolas", 9), text_color="#888888", anchor="w")
             lbl.pack(anchor="w")
         self._btn(net_inner, "Refresh", "gray",
-                  self._settings_refresh_net).pack(anchor="w", pady=(4,0))
+                  self._settings_refresh_net).pack(anchor="w", pady=(4, 0))
 
         # ---- IP Jumper card ----
         ip_card = self._card(f, "IP Jumper (Auto Rotation)", 4, 0)
@@ -1712,35 +1734,35 @@ class App(ctk.CTk):
         row1 = ctk.CTkFrame(ip_card, fg_color="transparent")
         row1.pack(fill="x", padx=14, pady=8)
         self._set_ip_enabled = self._checkbox(row1, "Enable IP Jumper")
-        self._set_ip_enabled.pack(side="left", padx=(0,12))
+        self._set_ip_enabled.pack(side="left", padx=(0, 12))
         if ip_cfg.get("enabled", False):
             self._set_ip_enabled.select()
         ctk.CTkLabel(row1, text="Interval (sec):",
                      font=ctk.CTkFont("Consolas", 10),
-                     text_color="#888888").pack(side="left", padx=(0,4))
+                     text_color="#888888").pack(side="left", padx=(0, 4))
         self._set_ip_interval = ctk.CTkEntry(row1, width=80,
-            fg_color="#0a0a0a", text_color="#ffffff",
-            border_color=C_BORDER, border_width=1, corner_radius=4,
-            font=ctk.CTkFont("Consolas", 10))
+                                             fg_color="#0a0a0a", text_color="#ffffff",
+                                             border_color=C_BORDER, border_width=1, corner_radius=4,
+                                             font=ctk.CTkFont("Consolas", 10))
         self._set_ip_interval.insert(0, str(ip_cfg.get("interval_seconds", 300)))
-        self._set_ip_interval.pack(side="left", padx=(0,8))
+        self._set_ip_interval.pack(side="left", padx=(0, 8))
 
         row2 = ctk.CTkFrame(ip_card, fg_color="transparent")
-        row2.pack(fill="x", padx=12, pady=(0,8))
+        row2.pack(fill="x", padx=12, pady=(0, 8))
         ctk.CTkLabel(row2, text="Method:",
                      font=ctk.CTkFont("Consolas", 10),
-                     text_color="#888888").pack(side="left", padx=(0,4))
-        self._set_ip_method = self._combo(row2, ["dhcp","mac_rotate"])
+                     text_color="#888888").pack(side="left", padx=(0, 4))
+        self._set_ip_method = self._combo(row2, ["dhcp", "mac_rotate"])
         self._set_ip_method.set(ip_cfg.get("method", "dhcp"))
-        self._set_ip_method.pack(side="left", padx=(0,8))
+        self._set_ip_method.pack(side="left", padx=(0, 8))
         ctk.CTkLabel(row2, text="Interface:",
                      font=ctk.CTkFont("Consolas", 10),
-                     text_color="#888888").pack(side="left", padx=(0,4))
+                     text_color="#888888").pack(side="left", padx=(0, 4))
         self._set_ip_iface = self._combo(row2, get_interfaces())
         self._set_ip_iface.set(ip_cfg.get("interface", "en0"))
-        self._set_ip_iface.pack(side="left", padx=(0,8))
+        self._set_ip_iface.pack(side="left", padx=(0, 8))
         self._btn(row2, "Rotate Now", "red",
-                  self._settings_rotate_now).pack(side="left", padx=(0,4))
+                  self._settings_rotate_now).pack(side="left", padx=(0, 4))
         self._btn(row2, "Stop Jumper", "gray",
                   self._settings_stop_jumper).pack(side="left")
 
@@ -1751,34 +1773,34 @@ class App(ctk.CTk):
         dns_row.pack(fill="x", padx=14, pady=8)
         ctk.CTkLabel(dns_row, text="Primary:",
                      font=ctk.CTkFont("Consolas", 10),
-                     text_color="#888888").pack(side="left", padx=(0,4))
+                     text_color="#888888").pack(side="left", padx=(0, 4))
         self._set_dns1 = ctk.CTkEntry(dns_row, width=140,
-            fg_color="#0a0a0a", text_color="#ffffff",
-            border_color=C_BORDER, border_width=1, corner_radius=4,
-            font=ctk.CTkFont("Consolas", 10))
+                                      fg_color="#0a0a0a", text_color="#ffffff",
+                                      border_color=C_BORDER, border_width=1, corner_radius=4,
+                                      font=ctk.CTkFont("Consolas", 10))
         self._set_dns1.insert(0, dns_cfg.get("primary", "8.8.8.8"))
-        self._set_dns1.pack(side="left", padx=(0,8))
+        self._set_dns1.pack(side="left", padx=(0, 8))
         ctk.CTkLabel(dns_row, text="Secondary:",
                      font=ctk.CTkFont("Consolas", 10),
-                     text_color="#888888").pack(side="left", padx=(0,4))
+                     text_color="#888888").pack(side="left", padx=(0, 4))
         self._set_dns2 = ctk.CTkEntry(dns_row, width=140,
-            fg_color="#0a0a0a", text_color="#ffffff",
-            border_color=C_BORDER, border_width=1, corner_radius=4,
-            font=ctk.CTkFont("Consolas", 10))
+                                      fg_color="#0a0a0a", text_color="#ffffff",
+                                      border_color=C_BORDER, border_width=1, corner_radius=4,
+                                      font=ctk.CTkFont("Consolas", 10))
         self._set_dns2.insert(0, dns_cfg.get("secondary", "8.8.4.4"))
-        self._set_dns2.pack(side="left", padx=(0,8))
+        self._set_dns2.pack(side="left", padx=(0, 8))
         self._btn(dns_row, "Apply DNS", "red",
-                  self._settings_apply_dns).pack(side="left", padx=(0,4))
+                  self._settings_apply_dns).pack(side="left", padx=(0, 4))
         self._btn(dns_row, "Restore Default", "gray",
                   self._settings_restore_dns).pack(side="left")
 
         dns_presets = ctk.CTkFrame(dns_card, fg_color="transparent")
-        dns_presets.pack(fill="x", padx=12, pady=(0,8))
+        dns_presets.pack(fill="x", padx=12, pady=(0, 8))
         ctk.CTkLabel(dns_presets, text="Presets:",
                      font=ctk.CTkFont("Consolas", 9),
-                     text_color="#666666").pack(side="left", padx=(0,4))
-        for name, ip in [("Google","8.8.8.8"),("Cloudflare","1.1.1.1"),
-                          ("Quad9","9.9.9.9"),("OpenDNS","208.67.222.222")]:
+                     text_color="#666666").pack(side="left", padx=(0, 4))
+        for name, ip in [("Google", "8.8.8.8"), ("Cloudflare", "1.1.1.1"),
+                         ("Quad9", "9.9.9.9"), ("OpenDNS", "208.67.222.222")]:
             self._btn(dns_presets, f"{name} ({ip})", "gray",
                       lambda i=ip: self._set_dns1.insert(0, i)
                       ).pack(side="left", padx=2)
@@ -1789,15 +1811,15 @@ class App(ctk.CTk):
         mac_row = ctk.CTkFrame(mac_card, fg_color="transparent")
         mac_row.pack(fill="x", padx=14, pady=8)
         self._set_mac_enabled = self._checkbox(mac_row, "Randomize MAC on startup")
-        self._set_mac_enabled.pack(side="left", padx=(0,12))
+        self._set_mac_enabled.pack(side="left", padx=(0, 12))
         if mac_cfg.get("enabled", False):
             self._set_mac_enabled.select()
         ctk.CTkLabel(mac_row, text="Interface:",
                      font=ctk.CTkFont("Consolas", 10),
-                     text_color="#888888").pack(side="left", padx=(0,4))
+                     text_color="#888888").pack(side="left", padx=(0, 4))
         self._set_mac_iface = self._combo(mac_row, get_interfaces())
         self._set_mac_iface.set(mac_cfg.get("interface", "en0"))
-        self._set_mac_iface.pack(side="left", padx=(0,8))
+        self._set_mac_iface.pack(side="left", padx=(0, 8))
         self._btn(mac_row, "Randomize Now", "red",
                   self._settings_randomize_mac).pack(side="left")
 
@@ -1807,19 +1829,24 @@ class App(ctk.CTk):
         enc_row = ctk.CTkFrame(enc_card, fg_color="transparent")
         enc_row.pack(fill="x", padx=14, pady=8)
         self._set_enc_scans = self._checkbox(enc_row, "Auto-encrypt scan results")
-        self._set_enc_scans.pack(side="left", padx=(0,12))
+        self._set_enc_scans.pack(side="left", padx=(0, 12))
         if enc_cfg.get("auto_encrypt_scans", True):
             self._set_enc_scans.select()
         self._set_enc_meta = self._checkbox(enc_row, "Auto-encrypt metadata")
-        self._set_enc_meta.pack(side="left", padx=(0,12))
+        self._set_enc_meta.pack(side="left", padx=(0, 12))
         if enc_cfg.get("auto_encrypt_metadata", True):
             self._set_enc_meta.select()
 
         enc_info = ctk.CTkFrame(enc_card, fg_color="transparent")
-        enc_info.pack(fill="x", padx=12, pady=(0,8))
-        ctk.CTkLabel(enc_info,
+        enc_info.pack(fill="x", padx=12, pady=(0, 8))
+        ctk.CTkLabel(
+            enc_info,
             text="Algorithm: AES-256-CBC + HMAC-SHA512 | PBKDF2-SHA512 1M iterations | Vault: ~/.blacksentinel-strike/vault/",
-            font=ctk.CTkFont("Consolas", 9), text_color="#666666").pack(anchor="w")
+            font=ctk.CTkFont(
+                "Consolas",
+                9),
+            text_color="#666666").pack(
+            anchor="w")
 
         # ---- General Info card ----
         gen_card = self._card(f, "Operator Info", 7, 0)
@@ -1828,32 +1855,32 @@ class App(ctk.CTk):
         gen_inner.pack(fill="x", padx=14, pady=8)
         ctk.CTkLabel(gen_inner, text="Company:",
                      font=ctk.CTkFont("Consolas", 10),
-                     text_color="#888888").pack(side="left", padx=(0,4))
+                     text_color="#888888").pack(side="left", padx=(0, 4))
         self._set_company = ctk.CTkEntry(gen_inner, width=160,
-            fg_color="#0a0a0a", text_color="#ffffff",
-            border_color=C_BORDER, border_width=1, corner_radius=4,
-            font=ctk.CTkFont("Consolas", 10))
+                                         fg_color="#0a0a0a", text_color="#ffffff",
+                                         border_color=C_BORDER, border_width=1, corner_radius=4,
+                                         font=ctk.CTkFont("Consolas", 10))
         self._set_company.insert(0, gen_cfg.get("company_name", ""))
-        self._set_company.pack(side="left", padx=(0,8))
+        self._set_company.pack(side="left", padx=(0, 8))
         ctk.CTkLabel(gen_inner, text="Operator:",
                      font=ctk.CTkFont("Consolas", 10),
-                     text_color="#888888").pack(side="left", padx=(0,4))
+                     text_color="#888888").pack(side="left", padx=(0, 4))
         self._set_operator = ctk.CTkEntry(gen_inner, width=160,
-            fg_color="#0a0a0a", text_color="#ffffff",
-            border_color=C_BORDER, border_width=1, corner_radius=4,
-            font=ctk.CTkFont("Consolas", 10))
+                                          fg_color="#0a0a0a", text_color="#ffffff",
+                                          border_color=C_BORDER, border_width=1, corner_radius=4,
+                                          font=ctk.CTkFont("Consolas", 10))
         self._set_operator.insert(0, gen_cfg.get("operator_name", ""))
-        self._set_operator.pack(side="left", padx=(0,8))
+        self._set_operator.pack(side="left", padx=(0, 8))
 
         gen_row2 = ctk.CTkFrame(gen_card, fg_color="transparent")
-        gen_row2.pack(fill="x", padx=12, pady=(0,8))
+        gen_row2.pack(fill="x", padx=12, pady=(0, 8))
         ctk.CTkLabel(gen_row2, text="Authorized Targets (comma-sep):",
                      font=ctk.CTkFont("Consolas", 10),
-                     text_color="#888888").pack(side="left", padx=(0,4))
+                     text_color="#888888").pack(side="left", padx=(0, 4))
         self._set_targets = ctk.CTkEntry(gen_row2, width=300,
-            fg_color="#0a0a0a", text_color="#ffffff",
-            border_color=C_BORDER, border_width=1, corner_radius=4,
-            font=ctk.CTkFont("Consolas", 10))
+                                         fg_color="#0a0a0a", text_color="#ffffff",
+                                         border_color=C_BORDER, border_width=1, corner_radius=4,
+                                         font=ctk.CTkFont("Consolas", 10))
         self._set_targets.insert(0, gen_cfg.get("authorized_targets", ""))
         self._set_targets.pack(side="left")
 
@@ -1863,8 +1890,8 @@ class App(ctk.CTk):
         upg_row.pack(fill="x", padx=14, pady=8)
         ver = get_current_version()
         self._st_ver_lbl = ctk.CTkLabel(upg_row,
-            text=f"Current Version: v{ver}",
-            font=ctk.CTkFont("Consolas", 10, "bold"), text_color="#ffffff")
+                                        text=f"Current Version: v{ver}",
+                                        font=ctk.CTkFont("Consolas", 10, "bold"), text_color="#ffffff")
         self._st_ver_lbl.pack(side="left")
         self._btn(upg_row, "Check Updates", "gray",
                   self._settings_check_update).pack(side="right", padx=4)
@@ -1876,26 +1903,26 @@ class App(ctk.CTk):
                   self._settings_upgrade_log).pack(side="right", padx=4)
 
         upg_row2 = ctk.CTkFrame(upg_card, fg_color="transparent")
-        upg_row2.pack(fill="x", padx=12, pady=(0,8))
+        upg_row2.pack(fill="x", padx=12, pady=(0, 8))
         ctk.CTkLabel(upg_row2, text="Update Source URL:",
                      font=ctk.CTkFont("Consolas", 10),
-                     text_color="#888888").pack(side="left", padx=(0,4))
+                     text_color="#888888").pack(side="left", padx=(0, 4))
         self._set_update_url = ctk.CTkEntry(upg_row2, width=350,
-            fg_color="#0a0a0a", text_color="#ffffff",
-            border_color=C_BORDER, border_width=1, corner_radius=4,
-            font=ctk.CTkFont("Consolas", 10),
-            placeholder_text="https://your-server.com/blacksentinel-strike-updates")
-        self._set_update_url.pack(side="left", padx=(0,8))
+                                            fg_color="#0a0a0a", text_color="#ffffff",
+                                            border_color=C_BORDER, border_width=1, corner_radius=4,
+                                            font=ctk.CTkFont("Consolas", 10),
+                                            placeholder_text="https://your-server.com/blacksentinel-strike-updates")
+        self._set_update_url.pack(side="left", padx=(0, 8))
         self._btn(upg_row2, "Apply Update", "red",
                   self._settings_apply_update).pack(side="left")
 
         # ---- Save button ----
         save_row = ctk.CTkFrame(f, fg_color="transparent")
-        save_row.grid(row=9, column=0, sticky="ew", padx=20, pady=(8,16))
+        save_row.grid(row=9, column=0, sticky="ew", padx=20, pady=(8, 16))
         self._btn(save_row, "SAVE ALL SETTINGS", "green",
-                  self._settings_save).pack(side="right", padx=(8,0))
+                  self._settings_save).pack(side="right", padx=(8, 0))
         self._btn(save_row, "Export Encrypted Backup", "gray",
-                  self._settings_export_backup).pack(side="right", padx=(8,0))
+                  self._settings_export_backup).pack(side="right", padx=(8, 0))
         self._btn(save_row, "Destroy Vault", "red",
                   self._settings_destroy_vault).pack(side="left")
 
@@ -2039,6 +2066,7 @@ class App(ctk.CTk):
             self._log("[!] Enter update source URL first")
             return
         self._log(f"[*] Checking for updates at {url}...")
+
         def _run():
             result = check_for_updates(url)
             if result.get("update_available"):
@@ -2051,6 +2079,7 @@ class App(ctk.CTk):
 
     def _settings_install_deps(self):
         self._log("[*] Installing/updating dependencies...")
+
         def _run():
             ok, msg = install_deps()
             status = "[+]" if ok else "[!]"
@@ -2059,6 +2088,7 @@ class App(ctk.CTk):
 
     def _settings_backup(self):
         self._log("[*] Creating backup...")
+
         def _run():
             path = backup_current()
             self._log(f"[+] Backup created: {path}")
@@ -2079,6 +2109,7 @@ class App(ctk.CTk):
         path = dialog.get_input()
         if path:
             self._log(f"[*] Applying update from {path}...")
+
             def _run():
                 ok, msg = apply_update(path)
                 status = "[+]" if ok else "[!]"
@@ -2090,7 +2121,7 @@ class App(ctk.CTk):
         f = self._page_frame("help")
         f.grid_columnconfigure(0, weight=1)
         self._title(f, "Help").grid(row=0, column=0, sticky="w",
-                                    padx=24, pady=(20,0))
+                                    padx=24, pady=(20, 0))
         card = self._card(f, None, 1, 0)
         t = self._textbox(card)
         t.pack(fill="both", expand=True, padx=8, pady=8)
@@ -2156,13 +2187,14 @@ class App(ctk.CTk):
         f = self._page_frame("mitre")
         f.grid_columnconfigure(0, weight=1)
         f.grid_rowconfigure(2, weight=1)
-        self._title(f, "MITRE ATT&CK Coverage").grid(row=0, column=0, sticky="w", padx=24, pady=(20,0))
-        self._subtitle(f, "15 tactics - 222 techniques - 475 sub-techniques").grid(row=1, column=0, sticky="w", padx=24, pady=(0,12))
+        self._title(f, "MITRE ATT&CK Coverage").grid(row=0, column=0, sticky="w", padx=24, pady=(20, 0))
+        self._subtitle(f, "15 tactics - 222 techniques - 475 sub-techniques").grid(row=1,
+                                                                                   column=0, sticky="w", padx=24, pady=(0, 12))
         opts = self._card(f, "Target", 2, 0)
         row1 = ctk.CTkFrame(opts, fg_color="transparent")
         row1.pack(fill="x", padx=14, pady=8)
         self._mitre_target = self._input(row1, "Target IP/Hostname")
-        self._mitre_target.pack(side="left", padx=(0,8), expand=True, fill="x")
+        self._mitre_target.pack(side="left", padx=(0, 8), expand=True, fill="x")
         self._btn(row1, "Full Scan", "red", self._mitre_full_scan).pack(side="left")
         res_card = self._card(f, "Results", 3, 0)
         self._mitre_out = self._textbox(res_card)
@@ -2175,6 +2207,7 @@ class App(ctk.CTk):
             self._log("[!] No target specified", self._mitre_out)
             return
         self._log(f"[*] Running MITRE ATT&CK scan on {target}...", self._mitre_out)
+
         def _run():
             try:
                 results = []
@@ -2202,16 +2235,25 @@ class App(ctk.CTk):
         f = self._page_frame("malware")
         f.grid_columnconfigure(0, weight=1)
         f.grid_rowconfigure(2, weight=1)
-        self._title(f, "Malware Simulation").grid(row=0, column=0, sticky="w", padx=24, pady=(20,0))
-        self._subtitle(f, "Ransomware, Infostealer, RAT, Worm, Fileless simulation").grid(row=1, column=0, sticky="w", padx=24, pady=(0,12))
+        self._title(f, "Malware Simulation").grid(row=0, column=0, sticky="w", padx=24, pady=(20, 0))
+        self._subtitle(
+            f,
+            "Ransomware, Infostealer, RAT, Worm, Fileless simulation").grid(
+            row=1,
+            column=0,
+            sticky="w",
+            padx=24,
+            pady=(
+                0,
+                12))
         opts = self._card(f, "Simulation", 2, 0)
         row1 = ctk.CTkFrame(opts, fg_color="transparent")
         row1.pack(fill="x", padx=14, pady=8)
         self._mal_target = self._input(row1, "Target IP/Path")
-        self._mal_target.pack(side="left", padx=(0,8), expand=True, fill="x")
-        self._mal_type = self._combo(row1, ["Ransomware","Infostealer","RAT","Worm","Fileless","Full Audit"])
+        self._mal_target.pack(side="left", padx=(0, 8), expand=True, fill="x")
+        self._mal_type = self._combo(row1, ["Ransomware", "Infostealer", "RAT", "Worm", "Fileless", "Full Audit"])
         self._mal_type.set("Full Audit")
-        self._mal_type.pack(side="left", padx=(0,8))
+        self._mal_type.pack(side="left", padx=(0, 8))
         self._btn(row1, "Simulate", "red", self._mal_run).pack(side="left")
         res_card = self._card(f, "Results", 3, 0)
         self._mal_out = self._textbox(res_card)
@@ -2225,6 +2267,7 @@ class App(ctk.CTk):
             self._log("[!] No target specified", self._mal_out)
             return
         self._log(f"[*] Running {mal_type} simulation on {target}...", self._mal_out)
+
         def _run():
             try:
                 engine = self._mal_engine
@@ -2251,13 +2294,14 @@ class App(ctk.CTk):
         f = self._page_frame("rootkit")
         f.grid_columnconfigure(0, weight=1)
         f.grid_rowconfigure(2, weight=1)
-        self._title(f, "Rootkit Detection").grid(row=0, column=0, sticky="w", padx=24, pady=(20,0))
-        self._subtitle(f, "User-space, Kernel, eBPF, Bootkit, Cross-view detection").grid(row=1, column=0, sticky="w", padx=24, pady=(0,12))
+        self._title(f, "Rootkit Detection").grid(row=0, column=0, sticky="w", padx=24, pady=(20, 0))
+        self._subtitle(f, "User-space, Kernel, eBPF, Bootkit, Cross-view detection").grid(row=1,
+                                                                                          column=0, sticky="w", padx=24, pady=(0, 12))
         opts = self._card(f, "Target", 2, 0)
         row1 = ctk.CTkFrame(opts, fg_color="transparent")
         row1.pack(fill="x", padx=14, pady=8)
         self._rk_target = self._input(row1, "Target IP/Localhost")
-        self._rk_target.pack(side="left", padx=(0,8), expand=True, fill="x")
+        self._rk_target.pack(side="left", padx=(0, 8), expand=True, fill="x")
         self._btn(row1, "Full Scan", "red", self._rk_full).pack(side="left")
         res_card = self._card(f, "Results", 3, 0)
         self._rk_out = self._textbox(res_card)
@@ -2267,6 +2311,7 @@ class App(ctk.CTk):
     def _rk_full(self):
         target = self._rk_target.get().strip() or "localhost"
         self._log(f"[*] Running rootkit scan on {target}...", self._rk_out)
+
         def _run():
             try:
                 r = self._rk_engine.run_full_scan(target)
@@ -2280,13 +2325,14 @@ class App(ctk.CTk):
         f = self._page_frame("honeypot")
         f.grid_columnconfigure(0, weight=1)
         f.grid_rowconfigure(2, weight=1)
-        self._title(f, "Honeypot Detection").grid(row=0, column=0, sticky="w", padx=24, pady=(20,0))
-        self._subtitle(f, "Active, Passive, Anti-detection, Evasion techniques").grid(row=1, column=0, sticky="w", padx=24, pady=(0,12))
+        self._title(f, "Honeypot Detection").grid(row=0, column=0, sticky="w", padx=24, pady=(20, 0))
+        self._subtitle(f, "Active, Passive, Anti-detection, Evasion techniques").grid(row=1,
+                                                                                      column=0, sticky="w", padx=24, pady=(0, 12))
         opts = self._card(f, "Target", 2, 0)
         row1 = ctk.CTkFrame(opts, fg_color="transparent")
         row1.pack(fill="x", padx=14, pady=8)
         self._hp_target = self._input(row1, "Target IP")
-        self._hp_target.pack(side="left", padx=(0,8), expand=True, fill="x")
+        self._hp_target.pack(side="left", padx=(0, 8), expand=True, fill="x")
         self._btn(row1, "Detect", "red", self._hp_run).pack(side="left")
         res_card = self._card(f, "Results", 3, 0)
         self._hp_out = self._textbox(res_card)
@@ -2299,6 +2345,7 @@ class App(ctk.CTk):
             self._log("[!] No target specified", self._hp_out)
             return
         self._log(f"[*] Detecting honeypots on {target}...", self._hp_out)
+
         def _run():
             try:
                 r = self._hp_engine.comprehensive_analysis(target)
@@ -2312,16 +2359,17 @@ class App(ctk.CTk):
         f = self._page_frame("cloud")
         f.grid_columnconfigure(0, weight=1)
         f.grid_rowconfigure(2, weight=1)
-        self._title(f, "Cloud Attack").grid(row=0, column=0, sticky="w", padx=24, pady=(20,0))
-        self._subtitle(f, "AWS, Azure, GCP - Metadata, IAM, Storage, Compute").grid(row=1, column=0, sticky="w", padx=24, pady=(0,12))
+        self._title(f, "Cloud Attack").grid(row=0, column=0, sticky="w", padx=24, pady=(20, 0))
+        self._subtitle(f, "AWS, Azure, GCP - Metadata, IAM, Storage, Compute").grid(row=1,
+                                                                                    column=0, sticky="w", padx=24, pady=(0, 12))
         opts = self._card(f, "Target", 2, 0)
         row1 = ctk.CTkFrame(opts, fg_color="transparent")
         row1.pack(fill="x", padx=14, pady=8)
         self._cl_target = self._input(row1, "Target IP/Endpoint")
-        self._cl_target.pack(side="left", padx=(0,8), expand=True, fill="x")
-        self._cl_provider = self._combo(row1, ["AWS","Azure","GCP","All"])
+        self._cl_target.pack(side="left", padx=(0, 8), expand=True, fill="x")
+        self._cl_provider = self._combo(row1, ["AWS", "Azure", "GCP", "All"])
         self._cl_provider.set("AWS")
-        self._cl_provider.pack(side="left", padx=(0,8))
+        self._cl_provider.pack(side="left", padx=(0, 8))
         self._btn(row1, "Scan", "red", self._cl_run).pack(side="left")
         res_card = self._card(f, "Results", 3, 0)
         self._cl_out = self._textbox(res_card)
@@ -2335,6 +2383,7 @@ class App(ctk.CTk):
             self._log("[!] No target specified", self._cl_out)
             return
         self._log(f"[*] Scanning {provider} target: {target}...", self._cl_out)
+
         def _run():
             try:
                 engine = self._cl_engine
@@ -2356,16 +2405,25 @@ class App(ctk.CTk):
         f = self._page_frame("container")
         f.grid_columnconfigure(0, weight=1)
         f.grid_rowconfigure(2, weight=1)
-        self._title(f, "Container Escape").grid(row=0, column=0, sticky="w", padx=24, pady=(20,0))
-        self._subtitle(f, "Docker, Kubernetes, Container breakout techniques").grid(row=1, column=0, sticky="w", padx=24, pady=(0,12))
+        self._title(f, "Container Escape").grid(row=0, column=0, sticky="w", padx=24, pady=(20, 0))
+        self._subtitle(
+            f,
+            "Docker, Kubernetes, Container breakout techniques").grid(
+            row=1,
+            column=0,
+            sticky="w",
+            padx=24,
+            pady=(
+                0,
+                12))
         opts = self._card(f, "Target", 2, 0)
         row1 = ctk.CTkFrame(opts, fg_color="transparent")
         row1.pack(fill="x", padx=14, pady=8)
         self._ct_target = self._input(row1, "Target Container/Host")
-        self._ct_target.pack(side="left", padx=(0,8), expand=True, fill="x")
-        self._ct_type = self._combo(row1, ["Docker","Kubernetes","Both"])
+        self._ct_target.pack(side="left", padx=(0, 8), expand=True, fill="x")
+        self._ct_type = self._combo(row1, ["Docker", "Kubernetes", "Both"])
         self._ct_type.set("Docker")
-        self._ct_type.pack(side="left", padx=(0,8))
+        self._ct_type.pack(side="left", padx=(0, 8))
         self._btn(row1, "Escape Test", "red", self._ct_run).pack(side="left")
         res_card = self._card(f, "Results", 3, 0)
         self._ct_out = self._textbox(res_card)
@@ -2379,6 +2437,7 @@ class App(ctk.CTk):
             self._log("[!] No target specified", self._ct_out)
             return
         self._log(f"[*] Testing {ctype} container escape on {target}...", self._ct_out)
+
         def _run():
             try:
                 engine = self._ct_engine
@@ -2398,13 +2457,14 @@ class App(ctk.CTk):
         f = self._page_frame("ad_attack")
         f.grid_columnconfigure(0, weight=1)
         f.grid_rowconfigure(2, weight=1)
-        self._title(f, "Active Directory Attack").grid(row=0, column=0, sticky="w", padx=24, pady=(20,0))
-        self._subtitle(f, "Enumeration, Kerberos, DCSync, Golden/Silver Ticket, Lateral").grid(row=1, column=0, sticky="w", padx=24, pady=(0,12))
+        self._title(f, "Active Directory Attack").grid(row=0, column=0, sticky="w", padx=24, pady=(20, 0))
+        self._subtitle(f, "Enumeration, Kerberos, DCSync, Golden/Silver Ticket, Lateral").grid(row=1,
+                                                                                               column=0, sticky="w", padx=24, pady=(0, 12))
         opts = self._card(f, "Target", 2, 0)
         row1 = ctk.CTkFrame(opts, fg_color="transparent")
         row1.pack(fill="x", padx=14, pady=8)
         self._ad_target = self._input(row1, "Domain Controller IP")
-        self._ad_target.pack(side="left", padx=(0,8), expand=True, fill="x")
+        self._ad_target.pack(side="left", padx=(0, 8), expand=True, fill="x")
         self._btn(row1, "Enumerate", "red", self._ad_run).pack(side="left")
         res_card = self._card(f, "Results", 3, 0)
         self._ad_out = self._textbox(res_card)
@@ -2417,6 +2477,7 @@ class App(ctk.CTk):
             self._log("[!] No target specified", self._ad_out)
             return
         self._log(f"[*] Enumerating AD on {target}...", self._ad_out)
+
         def _run():
             try:
                 r = self._ad_engine.enumerate_domain_info(target)
@@ -2430,13 +2491,13 @@ class App(ctk.CTk):
         f = self._page_frame("wireless_adv")
         f.grid_columnconfigure(0, weight=1)
         f.grid_rowconfigure(2, weight=1)
-        self._title(f, "Wireless Advanced").grid(row=0, column=0, sticky="w", padx=24, pady=(20,0))
-        self._subtitle(f, "WiFi, Bluetooth, RF, IoT attacks").grid(row=1, column=0, sticky="w", padx=24, pady=(0,12))
+        self._title(f, "Wireless Advanced").grid(row=0, column=0, sticky="w", padx=24, pady=(20, 0))
+        self._subtitle(f, "WiFi, Bluetooth, RF, IoT attacks").grid(row=1, column=0, sticky="w", padx=24, pady=(0, 12))
         opts = self._card(f, "Target", 2, 0)
         row1 = ctk.CTkFrame(opts, fg_color="transparent")
         row1.pack(fill="x", padx=14, pady=8)
         self._wa_target = self._input(row1, "Target BSSID/Interface")
-        self._wa_target.pack(side="left", padx=(0,8), expand=True, fill="x")
+        self._wa_target.pack(side="left", padx=(0, 8), expand=True, fill="x")
         self._btn(row1, "Scan", "red", self._wa_run).pack(side="left")
         res_card = self._card(f, "Results", 3, 0)
         self._wa_out = self._textbox(res_card)
@@ -2449,6 +2510,7 @@ class App(ctk.CTk):
             self._log("[!] No target specified", self._wa_out)
             return
         self._log(f"[*] Scanning wireless target: {target}...", self._wa_out)
+
         def _run():
             try:
                 r = self._wa_engine.scan_wifi_networks(target)
@@ -2462,16 +2524,25 @@ class App(ctk.CTk):
         f = self._page_frame("web_adv")
         f.grid_columnconfigure(0, weight=1)
         f.grid_rowconfigure(2, weight=1)
-        self._title(f, "Web Attack Advanced").grid(row=0, column=0, sticky="w", padx=24, pady=(20,0))
-        self._subtitle(f, "SQLi, XSS, SSRF, Deserialization, Business Logic").grid(row=1, column=0, sticky="w", padx=24, pady=(0,12))
+        self._title(f, "Web Attack Advanced").grid(row=0, column=0, sticky="w", padx=24, pady=(20, 0))
+        self._subtitle(
+            f,
+            "SQLi, XSS, SSRF, Deserialization, Business Logic").grid(
+            row=1,
+            column=0,
+            sticky="w",
+            padx=24,
+            pady=(
+                0,
+                12))
         opts = self._card(f, "Target", 2, 0)
         row1 = ctk.CTkFrame(opts, fg_color="transparent")
         row1.pack(fill="x", padx=14, pady=8)
         self._wa2_target = self._input(row1, "Target URL (http://...)")
-        self._wa2_target.pack(side="left", padx=(0,8), expand=True, fill="x")
-        self._wa2_type = self._combo(row1, ["SQLi","XSS","SSRF","Deserialization","Full Scan"])
+        self._wa2_target.pack(side="left", padx=(0, 8), expand=True, fill="x")
+        self._wa2_type = self._combo(row1, ["SQLi", "XSS", "SSRF", "Deserialization", "Full Scan"])
         self._wa2_type.set("Full Scan")
-        self._wa2_type.pack(side="left", padx=(0,8))
+        self._wa2_type.pack(side="left", padx=(0, 8))
         self._btn(row1, "Attack", "red", self._wa2_run).pack(side="left")
         res_card = self._card(f, "Results", 3, 0)
         self._wa2_out = self._textbox(res_card)
@@ -2485,6 +2556,7 @@ class App(ctk.CTk):
             self._log("[!] No target specified", self._wa2_out)
             return
         self._log(f"[*] Running {atype} attack on {target}...", self._wa2_out)
+
         def _run():
             try:
                 engine = self._wa2_engine
@@ -2506,13 +2578,14 @@ class App(ctk.CTk):
         f = self._page_frame("net_adv")
         f.grid_columnconfigure(0, weight=1)
         f.grid_rowconfigure(2, weight=1)
-        self._title(f, "Network Advanced").grid(row=0, column=0, sticky="w", padx=24, pady=(20,0))
-        self._subtitle(f, "MITM, DoS, Protocol Analysis, Discovery").grid(row=1, column=0, sticky="w", padx=24, pady=(0,12))
+        self._title(f, "Network Advanced").grid(row=0, column=0, sticky="w", padx=24, pady=(20, 0))
+        self._subtitle(f, "MITM, DoS, Protocol Analysis, Discovery").grid(
+            row=1, column=0, sticky="w", padx=24, pady=(0, 12))
         opts = self._card(f, "Target", 2, 0)
         row1 = ctk.CTkFrame(opts, fg_color="transparent")
         row1.pack(fill="x", padx=14, pady=8)
         self._na_target = self._input(row1, "Target IP/Subnet")
-        self._na_target.pack(side="left", padx=(0,8), expand=True, fill="x")
+        self._na_target.pack(side="left", padx=(0, 8), expand=True, fill="x")
         self._btn(row1, "Audit", "red", self._na_run).pack(side="left")
         res_card = self._card(f, "Results", 3, 0)
         self._na_out = self._textbox(res_card)
@@ -2525,6 +2598,7 @@ class App(ctk.CTk):
             self._log("[!] No target specified", self._na_out)
             return
         self._log(f"[*] Running network audit on {target}...", self._na_out)
+
         def _run():
             try:
                 r = self._na_engine.full_network_audit(target)
@@ -2538,16 +2612,17 @@ class App(ctk.CTk):
         f = self._page_frame("forensic_adv")
         f.grid_columnconfigure(0, weight=1)
         f.grid_rowconfigure(2, weight=1)
-        self._title(f, "Forensic Advanced").grid(row=0, column=0, sticky="w", padx=24, pady=(20,0))
-        self._subtitle(f, "Disk, Memory, Network, Mobile forensics").grid(row=1, column=0, sticky="w", padx=24, pady=(0,12))
+        self._title(f, "Forensic Advanced").grid(row=0, column=0, sticky="w", padx=24, pady=(20, 0))
+        self._subtitle(f, "Disk, Memory, Network, Mobile forensics").grid(
+            row=1, column=0, sticky="w", padx=24, pady=(0, 12))
         opts = self._card(f, "Target", 2, 0)
         row1 = ctk.CTkFrame(opts, fg_color="transparent")
         row1.pack(fill="x", padx=14, pady=8)
         self._fa_target = self._input(row1, "Target/Image Path")
-        self._fa_target.pack(side="left", padx=(0,8), expand=True, fill="x")
-        self._fa_type = self._combo(row1, ["Disk","Memory","Network","Mobile"])
+        self._fa_target.pack(side="left", padx=(0, 8), expand=True, fill="x")
+        self._fa_type = self._combo(row1, ["Disk", "Memory", "Network", "Mobile"])
         self._fa_type.set("Disk")
-        self._fa_type.pack(side="left", padx=(0,8))
+        self._fa_type.pack(side="left", padx=(0, 8))
         self._btn(row1, "Analyze", "red", self._fa_run).pack(side="left")
         res_card = self._card(f, "Results", 3, 0)
         self._fa_out = self._textbox(res_card)
@@ -2561,6 +2636,7 @@ class App(ctk.CTk):
             self._log("[!] No target specified", self._fa_out)
             return
         self._log(f"[*] Running {ftype} forensics on {target}...", self._fa_out)
+
         def _run():
             try:
                 engine = self._fa_engine
@@ -2582,16 +2658,25 @@ class App(ctk.CTk):
         f = self._page_frame("social_adv")
         f.grid_columnconfigure(0, weight=1)
         f.grid_rowconfigure(2, weight=1)
-        self._title(f, "Social Engineering Advanced").grid(row=0, column=0, sticky="w", padx=24, pady=(20,0))
-        self._subtitle(f, "Phishing, Pretexting, Baiting, Physical security").grid(row=1, column=0, sticky="w", padx=24, pady=(0,12))
+        self._title(f, "Social Engineering Advanced").grid(row=0, column=0, sticky="w", padx=24, pady=(20, 0))
+        self._subtitle(
+            f,
+            "Phishing, Pretexting, Baiting, Physical security").grid(
+            row=1,
+            column=0,
+            sticky="w",
+            padx=24,
+            pady=(
+                0,
+                12))
         opts = self._card(f, "Scenario", 2, 0)
         row1 = ctk.CTkFrame(opts, fg_color="transparent")
         row1.pack(fill="x", padx=14, pady=8)
         self._se_target = self._input(row1, "Target Domain/Company")
-        self._se_target.pack(side="left", padx=(0,8), expand=True, fill="x")
-        self._se_type = self._combo(row1, ["Phishing","Pretexting","Baiting","Physical"])
+        self._se_target.pack(side="left", padx=(0, 8), expand=True, fill="x")
+        self._se_type = self._combo(row1, ["Phishing", "Pretexting", "Baiting", "Physical"])
         self._se_type.set("Phishing")
-        self._se_type.pack(side="left", padx=(0,8))
+        self._se_type.pack(side="left", padx=(0, 8))
         self._btn(row1, "Generate", "red", self._se_run).pack(side="left")
         res_card = self._card(f, "Results", 3, 0)
         self._se_out = self._textbox(res_card)
@@ -2605,6 +2690,7 @@ class App(ctk.CTk):
             self._log("[!] No target specified", self._se_out)
             return
         self._log(f"[*] Generating {stype} scenario for {target}...", self._se_out)
+
         def _run():
             try:
                 self._se_engine.authorize("AUTHORIZED_PENTEST")
@@ -2627,13 +2713,22 @@ class App(ctk.CTk):
         f = self._page_frame("post_adv")
         f.grid_columnconfigure(0, weight=1)
         f.grid_rowconfigure(2, weight=1)
-        self._title(f, "Post-Exploitation Advanced").grid(row=0, column=0, sticky="w", padx=24, pady=(20,0))
-        self._subtitle(f, "Privilege Escalation, Persistence, Exfil, Lateral Movement").grid(row=1, column=0, sticky="w", padx=24, pady=(0,12))
+        self._title(f, "Post-Exploitation Advanced").grid(row=0, column=0, sticky="w", padx=24, pady=(20, 0))
+        self._subtitle(
+            f,
+            "Privilege Escalation, Persistence, Exfil, Lateral Movement").grid(
+            row=1,
+            column=0,
+            sticky="w",
+            padx=24,
+            pady=(
+                0,
+                12))
         opts = self._card(f, "Target", 2, 0)
         row1 = ctk.CTkFrame(opts, fg_color="transparent")
         row1.pack(fill="x", padx=14, pady=8)
         self._pe_target = self._input(row1, "Target IP/User@Host")
-        self._pe_target.pack(side="left", padx=(0,8), expand=True, fill="x")
+        self._pe_target.pack(side="left", padx=(0, 8), expand=True, fill="x")
         self._btn(row1, "Enumerate", "red", self._pe_adv_run).pack(side="left")
         res_card = self._card(f, "Results", 3, 0)
         self._pe_out = self._textbox(res_card)
@@ -2646,6 +2741,7 @@ class App(ctk.CTk):
             self._log("[!] No target specified", self._pe_out)
             return
         self._log(f"[*] Running post-exploitation on {target}...", self._pe_out)
+
         def _run():
             try:
                 r = self._pe_engine.full_enumeration(target)
@@ -2659,13 +2755,22 @@ class App(ctk.CTk):
         f = self._page_frame("recon_adv")
         f.grid_columnconfigure(0, weight=1)
         f.grid_rowconfigure(2, weight=1)
-        self._title(f, "Recon Advanced").grid(row=0, column=0, sticky="w", padx=24, pady=(20,0))
-        self._subtitle(f, "OSINT, Passive, Active, Network reconnaissance").grid(row=1, column=0, sticky="w", padx=24, pady=(0,12))
+        self._title(f, "Recon Advanced").grid(row=0, column=0, sticky="w", padx=24, pady=(20, 0))
+        self._subtitle(
+            f,
+            "OSINT, Passive, Active, Network reconnaissance").grid(
+            row=1,
+            column=0,
+            sticky="w",
+            padx=24,
+            pady=(
+                0,
+                12))
         opts = self._card(f, "Target", 2, 0)
         row1 = ctk.CTkFrame(opts, fg_color="transparent")
         row1.pack(fill="x", padx=14, pady=8)
         self._ra_target = self._input(row1, "Target Domain/IP")
-        self._ra_target.pack(side="left", padx=(0,8), expand=True, fill="x")
+        self._ra_target.pack(side="left", padx=(0, 8), expand=True, fill="x")
         self._btn(row1, "Recon", "red", self._ra_run).pack(side="left")
         res_card = self._card(f, "Results", 3, 0)
         self._ra_out = self._textbox(res_card)
@@ -2678,6 +2783,7 @@ class App(ctk.CTk):
             self._log("[!] No target specified", self._ra_out)
             return
         self._log(f"[*] Running advanced recon on {target}...", self._ra_out)
+
         def _run():
             try:
                 r = self._ra_engine.run_all(target)
@@ -2692,7 +2798,7 @@ class App(ctk.CTk):
         if self._ip_jumper:
             self._ip_jumper.stop()
         # save metadata before closing
-        if self._vault_password and self._config.get("encryption",{}).get("auto_encrypt_metadata", True):
+        if self._vault_password and self._config.get("encryption", {}).get("auto_encrypt_metadata", True):
             try:
                 meta = {
                     "last_ip": get_current_ip(),
@@ -2708,6 +2814,7 @@ class App(ctk.CTk):
             if proc and proc.poll() is None:
                 proc.terminate()
         self.destroy()
+
 
 # Alias for backward compatibility
 BlackSentinelStrike = App
